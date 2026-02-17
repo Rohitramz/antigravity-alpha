@@ -1,0 +1,858 @@
+.workout-logger-full {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    background: transparent;
+}
+
+.logger-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(15, 23, 42, 0.4);
+    backdrop-filter: blur(10px);
+}
+
+.header-stats {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+    background: rgba(255, 255, 255, 0.03);
+    padding: 6px 16px;
+    border-radius: 100px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.timer-display {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    color: var(--primary-light);
+    font-size: 0.85rem;
+}
+
+.volume-display {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    padding-left: 16px;
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.volume-display {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+}
+
+.volume-val {
+    font-size: 1.1rem;
+    font-weight: 900;
+    color: #fff;
+    letter-spacing: -0.02em;
+}
+
+.volume-unit {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: var(--text-dim);
+}
+
+/* history and PR alerts */
+.ex-history-mini {
+    margin: 8px 0 16px;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+}
+
+.history-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 8px;
+}
+
+.h-header {
+    color: var(--text-dim);
+    font-weight: 800;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+}
+
+.h-val {
+    color: #fff;
+    font-weight: 700;
+}
+
+.pr-toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 5000;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 24px;
+    border-radius: 100px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 800;
+    box-shadow: 0 10px 30px rgba(99, 102, 241, 0.4);
+}
+
+.primary-glow {
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.6);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.icon-btn-ghost.active {
+    color: var(--primary);
+    background: rgba(99, 102, 241, 0.1);
+}
+
+.menu-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 95;
+    background: rgba(0, 0, 0, 0.1);
+}
+
+/* premium superset group container */
+.superset-group-container {
+    background: rgba(99, 102, 241, 0.05);
+    border: 1px solid rgba(99, 102, 241, 0.2);
+    border-radius: 24px;
+    padding: 12px;
+    margin-bottom: 24px;
+    position: relative;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2), inset 0 0 20px rgba(99, 102, 241, 0.05);
+}
+
+.superset-inner-badge {
+    position: absolute;
+    top: -10px;
+    left: 20px;
+    background: var(--primary);
+    color: #fff;
+    padding: 2px 10px;
+    border-radius: 6px;
+    font-size: 0.65rem;
+    font-weight: 950;
+    letter-spacing: 1px;
+    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+    z-index: 10;
+}
+
+.exercise-block.in-superset-group {
+    background: none;
+    border: none;
+    padding: 12px;
+    margin-bottom: 0px;
+    box-shadow: none;
+}
+
+.superset-visual-link {
+    display: flex;
+    justify-content: center;
+    height: 24px;
+    position: relative;
+}
+
+.link-cable {
+    width: 2px;
+    height: 100%;
+    background: linear-gradient(to bottom, var(--primary), var(--primary-light), var(--primary));
+    box-shadow: 0 0 8px var(--primary);
+    opacity: 0.6;
+}
+
+.history-toggle.active {
+    color: var(--primary);
+    background: rgba(99, 102, 241, 0.1);
+}
+
+.menu-unlink {
+    color: var(--text-dim) !important;
+    background: rgba(255, 255, 255, 0.03) !important;
+    border-color: rgba(255, 255, 255, 0.05) !important;
+    font-size: 0.7rem !important;
+    gap: 6px !important;
+    display: flex !important;
+    align-items: center !important;
+    margin: 4px 0 !important;
+}
+
+/* Exercise Menu Popover */
+.ex-actions {
+    position: relative;
+    /* Fixed: Added relative positioning to anchor the menu popover */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.ex-menu-popover {
+    position: absolute;
+    top: 40px;
+    /* Adjusted: Relative to the ex-actions anchor */
+    right: 0;
+    z-index: 100;
+    width: 220px;
+    padding: 16px;
+    border-radius: 20px;
+    background: rgba(20, 20, 25, 0.98);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+}
+
+.menu-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.menu-section label {
+    font-size: 0.65rem;
+    font-weight: 800;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.menu-section button {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #fff;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-align: left;
+    transition: all 0.2s ease;
+}
+
+.menu-section button:active {
+    scale: 0.98;
+}
+
+.menu-section button.active {
+    background: var(--primary);
+    border-color: var(--primary-light);
+}
+
+.menu-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    padding: 8px 12px;
+    border-radius: 10px;
+}
+
+.menu-input-row input {
+    background: none;
+    border: none;
+    color: #fff;
+    font-weight: 700;
+    width: 40px;
+    outline: none;
+}
+
+.superset-options {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 120px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.link-opt {
+    text-align: left !important;
+    font-size: 0.75rem !important;
+    padding: 6px 10px !important;
+    opacity: 0.7;
+}
+
+.link-opt.linked {
+    background: rgba(99, 102, 241, 0.2) !important;
+    border-color: var(--primary) !important;
+    opacity: 1;
+}
+
+.menu-delete-integrated {
+    color: #ef4444 !important;
+    background: rgba(239, 68, 68, 0.05) !important;
+    border-color: rgba(239, 68, 68, 0.1) !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    width: 100%;
+}
+
+.menu-delete-integrated:hover {
+    background: rgba(239, 68, 68, 0.12) !important;
+    border-color: rgba(239, 68, 68, 0.2) !important;
+}
+
+.menu-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 4px 0;
+}
+
+/* Enhanced Superset Visuals */
+.exercise-block.in-superset {
+    border-left: 3px solid var(--primary);
+    margin-left: 4px;
+    transition: all 0.3s ease;
+}
+
+.exercise-block.superset-start {
+    border-top-left-radius: 20px;
+    border-top-right-radius: 20px;
+    border-top: 1px solid rgba(99, 102, 241, 0.3);
+    padding-top: 40px;
+}
+
+.exercise-block.superset-middle {
+    margin-top: -24px;
+    border-radius: 0;
+    padding-top: 24px;
+}
+
+.exercise-block.superset-end {
+    border-bottom-left-radius: 20px;
+    border-bottom-right-radius: 20px;
+    border-bottom: 1px solid rgba(99, 102, 241, 0.3);
+    margin-top: -24px;
+    padding-top: 24px;
+}
+
+.superset-badge {
+    top: 14px;
+    background: var(--primary);
+    color: #fff;
+    box-shadow: 0 0 15px rgba(99, 102, 241, 0.4);
+}
+
+
+
+
+/* Rest Timer Styles */
+.rest-timer-pill {
+    position: relative;
+    padding: 6px 16px;
+    border-radius: 100px;
+    overflow: hidden;
+    min-width: 220px;
+    border: 1px solid rgba(99, 102, 241, 0.3);
+}
+
+.rest-progress-bg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: rgba(99, 102, 241, 0.15);
+    transition: width 1s linear;
+    z-index: 0;
+}
+
+.rest-timer-content {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: space-between;
+}
+
+.rest-label {
+    font-size: 0.7rem;
+    font-weight: 900;
+    color: var(--primary-light);
+    letter-spacing: 0.05em;
+}
+
+.rest-val {
+    font-size: 1rem;
+    font-weight: 900;
+    color: #fff;
+    font-family: var(--font-display);
+    min-width: 45px;
+}
+
+.rest-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.rest-actions button {
+    background: rgba(255, 255, 255, 0.1);
+    border: none;
+    color: #fff;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.rest-actions button:hover {
+    background: rgba(255, 255, 255, 0.2);
+}
+
+.rest-actions .skip-btn {
+    background: rgba(239, 68, 68, 0.15);
+    color: #ef4444;
+}
+
+.rest-actions .skip-btn:hover {
+    background: #ef4444;
+    color: #fff;
+}
+
+.finish-btn {
+    background: var(--primary);
+    color: white;
+    padding: 6px 16px;
+    border-radius: var(--radius-full);
+    font-family: var(--font-display);
+    font-weight: 600;
+    border: none;
+}
+
+.text-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-family: var(--font-body);
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.logger-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: var(--space-lg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xl);
+}
+
+.exercise-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-md);
+}
+
+.ex-block-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.ex-title-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ex-title-row h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 800;
+}
+
+.ex-rest-config {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    transition: all 0.2s;
+}
+
+.ex-rest-config:focus-within {
+    border-color: var(--primary);
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.rest-icon {
+    color: var(--text-dim);
+}
+
+.ex-rest-config input {
+    background: none;
+    border: none;
+    outline: none;
+    color: #fff;
+    width: 32px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    padding: 0;
+    text-align: center;
+}
+
+.ex-rest-config input::placeholder {
+    color: rgba(255, 255, 255, 0.2);
+}
+
+.ex-rest-config .unit {
+    font-size: 0.7rem;
+    font-weight: 800;
+    color: var(--text-dim);
+}
+
+.set-labels {
+    display: grid;
+    grid-template-columns: 40px 1fr 1fr 1fr 40px;
+    gap: 12px;
+    padding: 0 4px;
+}
+
+.set-labels span {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-align: center;
+}
+
+.sets-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.set-row {
+    display: grid;
+    grid-template-columns: 46px 1fr 1fr 1fr 40px;
+    gap: 10px;
+    align-items: center;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.set-row.completed {
+    opacity: 0.4;
+}
+
+.set-num-container {
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.03);
+    transition: all 0.2s;
+}
+
+.set-num-container:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+.set-num {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.set-badge {
+    font-size: 9px;
+    background: var(--primary);
+    color: #fff;
+    width: 14px;
+    height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    margin-left: 2px;
+}
+
+.set-row input {
+    background: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 8px;
+    color: var(--text-main);
+    text-align: center;
+    font-family: var(--font-display);
+    font-weight: 600;
+    width: 100%;
+    outline: none;
+}
+
+.set-row input:focus {
+    border-color: var(--primary);
+}
+
+.check-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg-surface-elevated);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-dim);
+    cursor: pointer;
+    margin: 0 auto;
+    transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.check-btn.checked {
+    background: var(--secondary);
+    border-color: var(--secondary);
+    color: white;
+}
+
+.add-set-btn {
+    background: var(--bg-surface);
+    border: 1px dashed var(--border);
+    padding: 10px;
+    border-radius: var(--radius-md);
+    color: var(--text-muted);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.add-ex-big-btn {
+    background: rgba(99, 102, 241, 0.1);
+    color: var(--primary-light);
+    padding: 16px;
+    border-radius: 16px;
+    border: 1px dashed rgba(99, 102, 241, 0.3);
+    font-family: var(--font-display);
+    font-weight: 800;
+    margin-top: 12px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+}
+
+.add-ex-big-btn:hover {
+    background: var(--primary);
+    color: #fff;
+    border-style: solid;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(99, 102, 241, 0.3);
+}
+
+/* Set Options Popover */
+.set-options-popover {
+    position: absolute;
+    top: 40px;
+    left: 0;
+    z-index: 1000;
+    width: 140px;
+    padding: 8px;
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.set-options-popover button {
+    background: none;
+    border: none;
+    padding: 10px 12px;
+    color: var(--text-main);
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-align: left;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.set-options-popover button:hover {
+    background: rgba(255, 255, 255, 0.05);
+}
+
+.opt-warmup {
+    color: #94a3b8 !important;
+}
+
+.opt-drop {
+    color: #fbbf24 !important;
+}
+
+.opt-failure {
+    color: #ef4444 !important;
+}
+
+.opt-delete {
+    color: #ef4444 !important;
+}
+
+.opt-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.05);
+    margin: 4px 0;
+}
+
+/* Type Specific Set Styles */
+.type-warmup .set-num {
+    color: #64748b;
+}
+
+.type-warmup .set-badge {
+    background: #64748b;
+}
+
+.type-drop .set-num {
+    color: #fbbf24;
+}
+
+.type-drop .set-badge {
+    background: #fbbf24;
+}
+
+.type-failure .set-num {
+    color: #ef4444;
+}
+
+.type-failure .set-badge {
+    background: #ef4444;
+}
+
+.icon-btn-ghost {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 10px;
+    transition: all 0.2s;
+}
+
+.icon-btn-ghost:hover {
+    background: rgba(255, 255, 255, 0.05);
+    color: #fff;
+}
+
+/* Workout History Premium Styles */
+.workout-history-premium {
+    padding: 20px;
+}
+
+.workout-card-elite {
+    margin-bottom: 16px;
+    border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.workout-card-elite:hover {
+    border-color: rgba(99, 102, 241, 0.3);
+    transform: translateY(-2px);
+}
+
+.workout-card-main {
+    padding: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.workout-info {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.workout-name {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: #fff;
+}
+
+.workout-meta {
+    font-size: 0.85rem;
+    color: var(--text-dim);
+}
+
+.workout-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.workout-duration-tag {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    background: rgba(99, 102, 241, 0.1);
+    color: var(--primary-light);
+    border-radius: 100px;
+    font-size: 0.75rem;
+    font-weight: 800;
+}
+
+.workout-list-premium {
+    margin-top: 20px;
+}
+
+.delete-workout-btn {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid rgba(239, 68, 68, 0.2);
+    color: #ef4444;
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-left: 12px;
+}
+
+.delete-workout-btn:hover {
+    background: #ef4444;
+    color: #fff;
+    transform: scale(1.1);
+    box-shadow: 0 5px 15px rgba(239, 68, 68, 0.3);
+}
+
+.delete-workout-btn:active {
+    transform: scale(0.9);
+}
