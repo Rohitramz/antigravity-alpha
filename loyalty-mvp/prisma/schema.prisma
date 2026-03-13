@@ -1,0 +1,106 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Restaurant {
+  id                    String       @id @default(cuid())
+  name                  String
+  pointsPerCurrencyUnit Int          @default(10) // e.g. 10 points per 100 spent (so 0.1 points per 1 unit)
+  currencyUnit          Int          @default(100)
+  coverImageUrl         String?
+  category              String?
+  welcomeBonus          Int          @default(0)
+  bonusExpiryDays       Int?         // If null, points never expire
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  
+  memberships           Membership[]
+  rewards               Reward[]
+  menuItems             MenuItem[]
+}
+
+model User {
+  id          String       @id @default(cuid())
+  phoneNumber String       @unique
+  name        String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  memberships Membership[]
+}
+
+model Membership {
+  id            String        @id @default(cuid())
+  userId        String
+  restaurantId  String
+  pointsBalance Int           @default(0)
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  restaurant    Restaurant    @relation(fields: [restaurantId], references: [id])
+  user          User          @relation(fields: [userId], references: [id])
+  redemptions   Redemption[]
+  transactions  Transaction[]
+
+  @@unique([userId, restaurantId])
+}
+
+model Transaction {
+  id            String     @id @default(cuid())
+  membershipId  String
+  billAmount    Float
+  pointsAwarded Int
+  type          String     @default("EARN") // EARN, BONUS, EXPIRE
+  expiresAt     DateTime?
+  isExpired     Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+  
+  hasFeedback    Boolean   @default(false)
+  feedbackRating Int?
+  favoriteDishId String?
+  favoriteDish   MenuItem? @relation(fields: [favoriteDishId], references: [id])
+  
+  membership    Membership @relation(fields: [membershipId], references: [id])
+}
+
+model Reward {
+  id           String       @id @default(cuid())
+  restaurantId String
+  name         String
+  pointsCost   Int
+  description  String?
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  redemptions  Redemption[]
+  restaurant   Restaurant   @relation(fields: [restaurantId], references: [id])
+}
+
+model Redemption {
+  id             String     @id @default(cuid())
+  membershipId   String
+  rewardId       String
+  redemptionCode String     @unique
+  status         String     @default("PENDING") // PENDING, COMPLETED, CANCELLED
+  createdAt      DateTime   @default(now())
+  completedAt    DateTime?
+  
+  membership     Membership @relation(fields: [membershipId], references: [id])
+  reward         Reward     @relation(fields: [rewardId], references: [id])
+}
+
+model MenuItem {
+  id           String     @id @default(cuid())
+  restaurantId String
+  name         String
+  description  String?
+  price        Float
+  imageUrl     String?
+  category     String?
+  
+  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
+  transactions Transaction[]
+}

@@ -1,0 +1,478 @@
+"use client"
+
+import { useEffect, useState, use, useRef } from "react"
+import { useRouter } from "next/navigation"
+import { Gift, Star, CheckCircle2, ChevronLeft, Ticket, BellRing, History as HistoryIcon, Clock, UtensilsCrossed, FileText, ChevronRight } from "lucide-react"
+
+export default function TabbedWalletPage({ params }: { params: Promise<{ "restaurant-id": string }> }) {
+  const router = useRouter()
+  const unwrappedParams = use(params)
+  const restaurantId = unwrappedParams["restaurant-id"]
+  
+  const [data, setData] = useState<any>(null)
+  const [historyDocs, setHistoryDocs] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [activeCode, setActiveCode] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState<"wallet" | "menu" | "history">("wallet")
+  
+  // New Feedback State Logic
+  const [toastMessage, setToastMessage] = useState<string | null>(null)
+  const [showFeedbackModal, setShowFeedbackModal] = useState(false)
+  const [feedbackSent, setFeedbackSent] = useState(false)
+  const [rating, setRating] = useState(0)
+  const [selectedDishId, setSelectedDishId] = useState<string | null>(null)
+  const [activeTxData, setActiveTxData] = useState<string | null>(null)
+  
+  const [isGenerating, setIsGenerating] = useState(false)
+  const prevPointsRef = useRef<number | null>(null)
+  const ignoreNextTriggerRef = useRef(false)
+
+  const fetchWalletContent = async () => {
+    if (typeof window === "undefined" || !restaurantId) return;
+    const userId = localStorage.getItem("loyalty_user_id")
+    if (!userId) {
+      router.push("/c/login")
+      return
+    }
+
+    try {
+      const [walletRes, historyRes] = await Promise.all([
+          fetch(`/api/customer/wallet?userId=${userId}&restaurantId=${restaurantId}`),
+          fetch(`/api/customer/history?userId=${userId}&restaurantId=${restaurantId}`)
+      ])
+      
+      const json = await walletRes.json()
+      const histJson = await historyRes.json()
+      
+      if (json.success) {
+        const currentPoints = json.membership?.pointsBalance || 0
+        if (prevPointsRef.current !== null && currentPoints > prevPointsRef.current) {
+          const earned = currentPoints - prevPointsRef.current
+          if (ignoreNextTriggerRef.current) {
+              ignoreNextTriggerRef.current = false;
+          } else {
+              setToastMessage(`🎉 Amazing! You just earned +${earned} points!`)
+              setTimeout(() => setToastMessage(null), 5000)
+          }
+        }
+        prevPointsRef.current = currentPoints
+        setData(json)
+      }
+      
+      if (histJson.success) {
+          setHistoryDocs(histJson.history || [])
+      }
+      
+      setLoading(false)
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  useEffect(() => {
+    fetchWalletContent()
+    const interval = setInterval(fetchWalletContent, 3000)
+    return () => clearInterval(interval)
+  }, [restaurantId, feedbackSent])
+
+  const handleRedeem = async (rewardId: string) => {
+    const userId = localStorage.getItem("loyalty_user_id")
+    setIsGenerating(true)
+
+    try {
+      const res = await fetch("/api/customer/redeem", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId, rewardId })
+      })
+      const respData = await res.json()
+      if (res.ok) {
+        setActiveCode(respData.redemptionCode)
+      } else {
+        setToastMessage(`Error: ${respData.error}`)
+        setTimeout(() => setToastMessage(null), 3000)
+      }
+    } catch {
+      setToastMessage("Network error.")
+      setTimeout(() => setToastMessage(null), 3000)
+    } finally {
+      setIsGenerating(false)
+    }
+  }
+
+  const triggerFeedback = (transactionId: string) => {
+      setActiveTxData(transactionId)
+      setRating(0)
+      setSelectedDishId(null)
+      setFeedbackSent(false)
+      setShowFeedbackModal(true)
+  }
+
+  const submitFeedback = async () => {
+    const userId = localStorage.getItem("loyalty_user_id")
+    if (!rating || !activeTxData) return;
+    
+    try {
+      ignoreNextTriggerRef.current = true;
+      const res = await fetch("/api/customer/feedback", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+            userId, 
+            restaurantId, 
+            rating, 
+            transactionId: activeTxData,
+            favoriteDishId: selectedDishId 
+        })
+      })
+      if (res.ok) {
+        setFeedbackSent(true)
+        setToastMessage("Thanks! +5 points added to your wallet.")
+        setTimeout(() => setToastMessage(null), 3000)
+        setTimeout(() => {
+            setShowFeedbackModal(false)
+            fetchWalletContent() // Instant history refresh
+        }, 1500)
+      }
+    } catch (e) {}
+  }
+
+  if (loading) return <div className="min-h-screen texture-bg flex items-center justify-center"><div className="w-10 h-10 rounded-full border-4 border-primary-200 border-t-primary-600 animate-spin"></div></div>
+  if (!data || !data.membership) return <div className="min-h-screen texture-bg flex items-center justify-center p-6 text-center"><div className="glass-card p-6">Error loading wallet. Are you sure you joined this restaurant?</div></div>
+
+  const points = data.membership?.pointsBalance || 0
+  const rule = data.restaurant ? `Earn ${data.restaurant.pointsPerCurrencyUnit} Points for every ₹${data.restaurant.currencyUnit} spent` : ""
+
+  const renderCategorizedMenu = () => {
+      // Group the fetched menu items by category
+      const grouped = data.menuItems.reduce((acc: any, item: any) => {
+         const cat = item.category || 'Other'
+         if (!acc[cat]) acc[cat] = []
+         acc[cat].push(item)
+         return acc
+      }, {})
+
+      return Object.entries(grouped).map(([category, items]: [string, any]) => (
+          <div key={category} className="mb-8">
+              <h3 className="text-xl font-black text-gray-900 mb-4 tracking-tight sticky top-20 z-10 bg-white/50 backdrop-blur-md py-2 border-b border-white mix-blend-multiply">{category}</h3>
+              <div className="grid grid-cols-2 gap-3">
+                  {items.map((item: any) => (
+                      <div key={item.id} className="glass-card p-0 flex flex-col overflow-hidden shadow-sm border border-white/60">
+                          <div className="h-28 w-full relative bg-gray-100/50">
+                              {item.imageUrl ? (
+                                  <img src={item.imageUrl} className="w-full h-full object-cover" alt={item.name} />
+                              ) : (
+                                  <div className="w-full h-full flex items-center justify-center text-gray-300">
+                                      <UtensilsCrossed className="w-6 h-6" />
+                                  </div>
+                              )}
+                          </div>
+                          <div className="p-3 bg-white/70 flex-1 flex flex-col justify-between backdrop-blur-sm">
+                              <div>
+                                  <h4 className="font-bold text-gray-900 text-sm leading-tight mb-0.5">{item.name}</h4>
+                                  <p className="text-[10px] text-gray-500 font-medium line-clamp-2 leading-tight">{item.description}</p>
+                              </div>
+                              <p className="font-black text-primary-600 mt-2 text-sm">₹{item.price}</p>
+                          </div>
+                      </div>
+                  ))}
+              </div>
+          </div>
+      ))
+  }
+
+  if (activeCode) {
+    return (
+      <div className="min-h-screen texture-bg flex flex-col items-center justify-center p-6 text-center">
+        <div className="glass-card p-10 w-full max-w-sm animate-enter">
+          <Ticket className="w-16 h-16 text-primary-600 mx-auto mb-6 drop-shadow-md" />
+          <h2 className="text-2xl font-bold mb-2 text-gray-900">Show to Cashier</h2>
+          <p className="text-gray-600 mb-8 text-sm font-medium">Your points will be safely deducted once the staff validates this PIN.</p>
+          
+          <div className="bg-white/50 rounded-2xl p-6 mb-8 border border-white shadow-inner">
+            <p className="text-4xl font-mono tracking-[0.3em] font-black text-primary-950">{activeCode}</p>
+          </div>
+          
+          <button onClick={() => setActiveCode(null)} className="w-full btn-secondary text-lg">Close Code</button>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="min-h-screen texture-bg text-gray-900 pb-24 font-sans relative overflow-x-hidden">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed top-8 left-1/2 transform -translate-x-1/2 z-50 animate-in fade-in slide-in-from-top-5 duration-500 w-[90%] max-w-sm">
+          <div className="glass-card !rounded-full !bg-white/90 px-6 py-4 flex items-center gap-4 bg-gradient-to-r from-primary-50 to-white shadow-lg overflow-hidden border border-primary-100">
+             <div className="absolute top-0 right-[-10px] w-20 h-20 bg-primary-200 blur-xl opacity-30"></div>
+             <div className="w-8 h-8 rounded-full bg-primary-100 flex items-center justify-center shrink-0 z-10 border border-primary-200">
+               <BellRing className="w-4 h-4 text-primary-600" />
+             </div>
+             <p className="font-bold text-sm text-primary-950 z-10">{toastMessage}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Header Container */}
+      <div className="bg-white/60 backdrop-blur-xl border-b border-white shadow-sm sticky top-0 z-40">
+        <div className="px-5 pt-10 pb-4">
+          <button onClick={() => router.push("/c/home")} className="mb-3 flex items-center text-primary-600 hover:text-primary-800 text-sm font-black tracking-wide transition-colors bg-primary-50/50 w-max px-3 py-1.5 rounded-full border border-primary-100 hover:shadow-sm">
+            <ChevronLeft className="w-4 h-4 mr-1" /> Home
+          </button>
+          
+          {/* Multi-Tab Navigation */}
+          <div className="flex bg-gray-900/5 backdrop-blur-md rounded-2xl p-1.5 w-full max-w-sm border border-black/5 shadow-inner">
+             {[
+                { id: "wallet", icon: Gift, label: "Rewards" },
+                { id: "menu", icon: UtensilsCrossed, label: "Menu" },
+                { id: "history", icon: FileText, label: "Visits" }
+             ].map(tab => {
+                const Icon = tab.icon
+                const isActive = activeTab === tab.id
+                return (
+                   <button 
+                      key={tab.id}
+                      onClick={() => setActiveTab(tab.id as any)}
+                      className={`flex-1 flex justify-center items-center py-2.5 rounded-xl text-xs font-bold transition-all duration-300 ${isActive ? 'bg-white text-gray-900 shadow-sm border border-white scale-100' : 'text-gray-500 hover:text-gray-900 scale-95 opacity-80'}`}
+                   >
+                      <Icon className={`w-3.5 h-3.5 mr-1.5 ${isActive ? 'text-primary-500' : ''}`} /> {tab.label}
+                   </button>
+                )
+             })}
+          </div>
+        </div>
+      </div>
+
+      <div className="px-6 pt-6 relative z-10 animate-enter">
+          <h1 className="text-4xl font-extrabold tracking-tight mb-2 text-gray-900 drop-shadow-sm leading-none py-1">
+             {data.restaurant?.name}
+          </h1>
+          <p className="text-xs font-bold text-gray-600 bg-white/70 backdrop-blur-md border border-white shadow-sm inline-block px-3 py-1.5 rounded-[10px] uppercase tracking-wide">
+              {rule}
+          </p>
+
+          {activeTab === "wallet" && data.expiringPoints > 0 && (
+             <div className="mt-5 bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 flex flex-col shadow-sm relative overflow-hidden">
+                <div className="absolute top-[-20px] right-[-20px] w-24 h-24 bg-amber-200 blur-2xl opacity-40"></div>
+                <div className="flex items-center gap-2 mb-1.5">
+                   <Clock className="w-4 h-4 text-amber-500" />
+                   <h4 className="font-extrabold text-amber-900 text-sm tracking-tight">Expiring Soon</h4>
+                </div>
+                <p className="text-xs text-amber-700 font-medium leading-tight z-10">
+                   You have <strong className="font-black text-amber-900 text-sm">{data.expiringPoints} Points</strong> that will expire by {new Date(data.expiringDate).toLocaleDateString()}. Claim a reward now!
+                </p>
+             </div>
+          )}
+      </div>
+
+      <div className="px-6 pt-6">
+          {activeTab === "wallet" && (
+             <div className="animate-in slide-in-from-bottom-4 duration-300">
+                {/* Wallet Balance Hero Card */}
+                <div className="glass-card flex flex-col items-center justify-center text-center p-10 bg-gradient-to-b from-white to-white/60 relative overflow-hidden mb-8 shadow-md border-white">
+                   <div className="absolute top-0 right-0 w-32 h-32 bg-primary-300 rounded-full blur-[60px] opacity-20 pointer-events-none"></div>
+                   <p className="text-primary-600 font-bold uppercase tracking-[0.2em] text-[10px] mb-2 flex items-center gap-2">
+                       Available Balance
+                   </p>
+                   <h2 className="text-[5.5rem] font-black text-transparent bg-clip-text bg-gradient-to-br from-gray-900 via-primary-950 to-primary-700 tracking-tighter mb-2 leading-none drop-shadow-sm -ml-2">
+                       {points}
+                   </h2>
+                </div>
+
+                {/* Rewards List */}
+                <h3 className="text-xl font-extrabold mb-5 text-gray-900 tracking-tight flex items-center">
+                   Unlock Rewards
+                </h3>
+                <div className="space-y-4 mb-4">
+                  {data.rewards.map((reward: any) => {
+                    const canAfford = points >= reward.pointsCost
+                    return (
+                      <div key={reward.id} className={`p-5 rounded-[1.5rem] transition-all flex items-center justify-between border shadow-sm backdrop-blur-md ${canAfford ? 'border-white bg-white/90 hover:shadow-md hover:border-primary-100 transform hover:-translate-y-0.5' : 'border-white/30 bg-white/40 opacity-70 grayscale-[0.3]'}`}>
+                         <div className="flex-1 pr-4">
+                            <h4 className="font-extrabold text-lg text-gray-900 leading-tight mb-1">{reward.name}</h4>
+                            <p className="text-xs text-gray-500 mt-0.5 font-medium leading-tight">{reward.description}</p>
+                         </div>
+                         <div className="text-right shrink-0 flex flex-col items-end">
+                            <p className={`font-black text-2xl flex flex-col items-end leading-none tracking-tight ${canAfford ? 'text-primary-600' : 'text-gray-500'}`}>
+                                {reward.pointsCost} <span className="text-[9px] tracking-[0.15em] font-extrabold uppercase opacity-80 mt-1">Points</span>
+                            </p>
+                            {canAfford && (
+                              <button 
+                                 onClick={() => handleRedeem(reward.id)}
+                                 disabled={isGenerating}
+                                 className="mt-3 text-[11px] font-bold bg-gray-900 text-white shadow-md shadow-gray-900/20 px-4 py-2 rounded-lg hover:bg-black active:scale-95 transition-all w-full tracking-wide"
+                              >
+                                 Claim
+                              </button>
+                            )}
+                         </div>
+                      </div>
+                    )
+                  })}
+                </div>
+             </div>
+          )}
+
+          {activeTab === "menu" && (
+             <div className="animate-in slide-in-from-right-4 duration-300 pb-10">
+                {data.menuItems && data.menuItems.length > 0 ? (
+                    renderCategorizedMenu()
+                ) : (
+                    <div className="text-center py-20 bg-white/40 rounded-3xl border border-white/50">
+                        <UtensilsCrossed className="w-12 h-12 text-primary-200 mx-auto mb-3" />
+                        <p className="text-gray-500 font-bold">Menu is being updated.</p>
+                    </div>
+                )}
+             </div>
+          )}
+
+          {activeTab === "history" && (
+             <div className="animate-in slide-in-from-right-4 duration-300 pb-10">
+                <div className="glass-card bg-primary-600 text-white p-6 rounded-[2rem] shadow-lg shadow-primary-600/30 mb-8 border border-primary-500 relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-white rounded-full blur-[60px] opacity-20 pointer-events-none"></div>
+                    <Star className="w-8 h-8 text-primary-200 mb-3" />
+                    <h3 className="text-xl font-black mb-1">Rate Your Visits</h3>
+                    <p className="text-primary-100 text-sm font-medium leading-snug">Help us improve by selecting your favorite dish from past visits. Earn <strong className="text-white">+5 Points</strong> for every feedback submitted!</p>
+                </div>
+
+                <div className="space-y-4">
+                    {historyDocs.length === 0 ? (
+                        <div className="text-center py-16 bg-white/40 border-dashed border-2 border-white/60 rounded-[2rem]">
+                            <HistoryIcon className="w-12 h-12 text-primary-200 mx-auto mb-3" />
+                            <h4 className="font-bold text-gray-600">No Past Visits</h4>
+                            <p className="text-xs text-gray-500 mt-1">Visit us and pay a bill to start earning!</p>
+                        </div>
+                    ) : (
+                        historyDocs.map((tx) => (
+                            <div key={tx.id} className="bg-white/70 backdrop-blur-md rounded-[1.5rem] border border-white shadow-sm overflow-hidden group hover:shadow-md transition-shadow">
+                                <div className="p-4 flex items-center justify-between border-b border-gray-100">
+                                    <div>
+                                        <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{new Date(tx.createdAt).toLocaleDateString()}</p>
+                                        <p className="font-black text-gray-900 text-lg">Bill Paid</p>
+                                    </div>
+                                    <div className="text-right">
+                                        <p className="font-bold text-emerald-600 text-lg bg-emerald-50 px-3 py-1 rounded-xl">+{tx.pointsAwarded} pts</p>
+                                    </div>
+                                </div>
+                                
+                                <div className="p-4 bg-gray-50/50">
+                                    {tx.hasFeedback ? (
+                                        <div className="flex items-center justify-between text-sm">
+                                            <div className="flex items-center gap-1.5 text-gray-600 font-bold">
+                                                <div className="flex">
+                                                    {[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${tx.feedbackRating >= s ? 'fill-amber-400 text-amber-400' : 'fill-gray-200 text-gray-200'}`} />)}
+                                                </div>
+                                                <span className="ml-2">Rated</span>
+                                            </div>
+                                            {tx.favoriteDish && (
+                                                <span className="text-xs font-bold text-primary-700 bg-primary-100/50 px-2 py-1 rounded-md max-w-[120px] truncate">
+                                                    ♥ {tx.favoriteDish.name}
+                                                </span>
+                                            )}
+                                        </div>
+                                    ) : (
+                                        <button 
+                                            onClick={() => triggerFeedback(tx.id)}
+                                            className="w-full flex items-center justify-between bg-primary-50 hover:bg-primary-100 text-primary-700 font-bold text-sm px-4 py-3 rounded-xl transition-colors border border-primary-200/50"
+                                        >
+                                            <span>Rate Visit & Earn Points</span>
+                                            <ChevronRight className="w-4 h-4" />
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        ))
+                    )}
+                </div>
+             </div>
+          )}
+      </div>
+
+      {/* Gamified Feedback Modal Overlay */}
+      {showFeedbackModal && (
+        <div className="fixed inset-0 bg-primary-950/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
+            <div className="bg-white/95 backdrop-blur-2xl border border-white/50 w-full max-w-sm rounded-[2.5rem] p-6 pb-8 shadow-2xl animate-in slide-in-from-bottom-10 shadow-primary-900/50 relative overflow-hidden">
+                <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-amber-300 via-orange-300 to-transparent opacity-20 blur-2xl pointer-events-none"></div>
+
+                {!feedbackSent ? (
+                    <div className="relative z-10">
+                        <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-orange-500 rounded-[1rem] rotate-3 mx-auto mb-4 flex items-center justify-center shadow-lg shadow-orange-500/40 border border-white/50">
+                           <Star className="w-7 h-7 text-white fill-current -rotate-3" />
+                        </div>
+                        <h3 className="text-2xl font-black text-center mb-1 text-gray-900 tracking-tight">Rate Your Visit</h3>
+                        <p className="text-center text-primary-600 mb-6 text-sm font-bold bg-primary-50 pb-1 rounded-b-2xl max-w-max mx-auto px-4">
+                            +5 Bonus Points!
+                        </p>
+                        
+                        {/* 1. Star Rating */}
+                        <div className="mb-6">
+                            <p className="text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Overall Experience</p>
+                            <div className="flex justify-center gap-1.5">
+                                {[1,2,3,4,5].map(s => (
+                                    <button key={s} onClick={() => setRating(s)} className="p-1.5 transition-transform hover:scale-125 hover:-translate-y-1 active:scale-95 duration-200">
+                                        <Star className={`w-8 h-8 drop-shadow-sm transition-colors duration-300 ${rating >= s ? 'fill-amber-400 text-amber-500' : 'text-gray-200 fill-gray-100'}`} />
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        
+                        {/* 2. Gamified Favorite Dish Picker */}
+                        <div className="mb-8">
+                            <p className="text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Tag Your Favorite Dish</p>
+                            <div className="grid grid-cols-2 gap-2 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
+                                {data.menuItems.map((item: any) => (
+                                    <button 
+                                        key={item.id}
+                                        onClick={() => setSelectedDishId(item.id)}
+                                        className={`flex flex-col border rounded-xl overflow-hidden transition-all text-left group ${selectedDishId === item.id ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-500/30' : 'border-gray-100 bg-white hover:border-gray-300'}`}
+                                    >
+                                        <div className="h-14 w-full bg-gray-100 relative overflow-hidden">
+                                           {item.imageUrl && <img src={item.imageUrl} className={`w-full h-full object-cover transition-transform ${selectedDishId === item.id ? 'scale-110' : 'group-hover:scale-105'}`} alt="" />}
+                                           {selectedDishId === item.id && (
+                                               <div className="absolute inset-0 bg-primary-600/20 flex items-center justify-center backdrop-blur-[1px]">
+                                                   <CheckCircle2 className="text-primary-600 w-6 h-6 fill-white" />
+                                               </div>
+                                           )}
+                                        </div>
+                                        <div className="p-2">
+                                            <p className={`text-[10px] font-bold truncate leading-tight ${selectedDishId === item.id ? 'text-primary-900' : 'text-gray-700'}`}>{item.name}</p>
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                        
+                        <button 
+                            onClick={submitFeedback}
+                            disabled={rating === 0}
+                            className={`w-full py-4 rounded-2xl font-black tracking-wide text-sm transition-all duration-300 ${rating > 0 ? 'bg-gray-900 text-white shadow-xl shadow-gray-900/30 hover:bg-black active:scale-95' : 'bg-gray-100 text-gray-400 pointer-events-none'}`}
+                        >
+                            Claim Reward
+                        </button>
+                        <button onClick={() => setShowFeedbackModal(false)} className="w-full mt-3 py-2 text-gray-400 text-xs font-bold hover:text-gray-600 transition-colors">
+                            Dismiss
+                        </button>
+                    </div>
+                ) : (
+                    <div className="text-center py-8 animate-enter relative z-10">
+                        <div className="w-24 h-24 bg-gradient-to-br from-emerald-400 to-emerald-500 rounded-[1.5rem] rotate-6 flex items-center justify-center mx-auto mb-6 shadow-xl shadow-emerald-500/30 border border-white/50">
+                            <CheckCircle2 className="w-12 h-12 text-white -rotate-6" />
+                        </div>
+                        <h3 className="text-3xl font-black text-gray-900 mb-2 tracking-tight">Awesome!</h3>
+                        <p className="text-sm font-bold text-emerald-800 bg-emerald-50 inline-block px-5 py-2 rounded-xl border border-emerald-200 mt-2 shadow-sm">+5 Points Added</p>
+                    </div>
+                )}
+            </div>
+        </div>
+      )}
+
+      <style jsx global>{`
+         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+         .custom-scrollbar::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
+         .custom-scrollbar:hover::-webkit-scrollbar-thumb { background: #cbd5e1; }
+      `}</style>
+    </div>
+  )
+}
