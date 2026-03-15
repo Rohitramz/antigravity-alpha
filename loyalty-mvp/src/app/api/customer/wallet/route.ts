@@ -23,7 +23,7 @@ export async function GET(req: Request) {
 
     const membership = await prisma.membership.findUnique({
         where: { userId_restaurantId: { userId: userId, restaurantId: restaurant.id } },
-        include: { restaurant: true }
+        include: { restaurant: true, user: true }
     })
 
     const rewards = await prisma.reward.findMany({
