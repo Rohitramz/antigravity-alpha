@@ -16,6 +16,15 @@ model Restaurant {
   category              String?
   welcomeBonus          Int          @default(0)
   bonusExpiryDays       Int?         // If null, points never expire
+  address               String?
+  phone                 String?
+  // Tier System: JSON string of TierDef[]
+  tierConfig            String?      // e.g. [{"name":"Silver","minPoints":0,"multiplier":1.0},{"name":"Gold","minPoints":1000,"multiplier":1.25},{"name":"Platinum","minPoints":5000,"multiplier":1.5}]
+  // Milestone System: every Nth visit unlocks a free reward
+  milestoneEvery        Int?         // e.g. 10 means every 10th visit
+  milestoneRewardId     String?      // FK to a Reward in this restaurant
+  // Dashboard access
+  dashboardPin          String       @default("1234")
   createdAt             DateTime     @default(now())
   updatedAt             DateTime     @updatedAt
   
@@ -34,16 +43,17 @@ model User {
 }
 
 model Membership {
-  id            String        @id @default(cuid())
-  userId        String
-  restaurantId  String
-  pointsBalance Int           @default(0)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  restaurant    Restaurant    @relation(fields: [restaurantId], references: [id])
-  user          User          @relation(fields: [userId], references: [id])
-  redemptions   Redemption[]
-  transactions  Transaction[]
+  id                   String        @id @default(cuid())
+  userId               String
+  restaurantId         String
+  pointsBalance        Int           @default(0)
+  lifetimePointsEarned Int           @default(0) // Denormalized sum of all EARN transactions for tier calculation
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  restaurant           Restaurant    @relation(fields: [restaurantId], references: [id])
+  user                 User          @relation(fields: [userId], references: [id])
+  redemptions          Redemption[]
+  transactions         Transaction[]
 
   @@unique([userId, restaurantId])
 }
@@ -53,15 +63,15 @@ model Transaction {
   membershipId  String
   billAmount    Float
   pointsAwarded Int
-  type          String     @default("EARN") // EARN, BONUS, EXPIRE
+  type          String     @default("EARN") // EARN, BONUS, EXPIRE, MILESTONE
   expiresAt     DateTime?
   isExpired     Boolean    @default(false)
+  visitNumber   Int?       // For MILESTONE type: the Nth visit that triggered it
   createdAt     DateTime   @default(now())
   
-  hasFeedback    Boolean   @default(false)
-  feedbackRating Int?
-  favoriteDishId String?
-  favoriteDish   MenuItem? @relation(fields: [favoriteDishId], references: [id])
+  hasFeedback     Boolean   @default(false)
+  feedbackData    String?   // JSON: { ratings:{food,service,ambience,value}, overallRating, favoriteDishIds:string[] }
+  favoriteDishIds String?   // comma-separated MenuItem IDs for easy querying
   
   membership    Membership @relation(fields: [membershipId], references: [id])
 }
@@ -101,6 +111,5 @@ model MenuItem {
   imageUrl     String?
   category     String?
   
-  restaurant   Restaurant    @relation(fields: [restaurantId], references: [id])
-  transactions Transaction[]
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id])
 }

@@ -2,7 +2,8 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { ArrowRight, Lock, Sparkles } from "lucide-react"
+import { ArrowRight, Lock } from "lucide-react"
+import { ReVisitLogo, ReVisitIconBadge } from "@/components/ReVisitLogo"
 
 export default function GlobalLoginPage() {
   const router = useRouter()
@@ -60,13 +61,11 @@ export default function GlobalLoginPage() {
       <div className="max-w-md w-full mx-auto relative z-10">
         
         <div className="text-center mb-10 animate-enter">
-           <div className="w-20 h-20 bg-white/70 backdrop-blur-md rounded-[2rem] mx-auto flex items-center justify-center mb-6 shadow-lg shadow-primary-900/5 border border-white shadow-inner rotate-3">
-               <Sparkles className="w-10 h-10 text-primary-500 -rotate-3" />
+           <div className="flex flex-col items-center gap-4 mb-6">
+               <ReVisitIconBadge size="lg" />
+               <ReVisitLogo size="lg" showTagline={true} />
            </div>
-           <h1 className="text-4xl font-extrabold text-gray-900 mb-3 tracking-tight">
-             {step === "phone" ? "Welcome back" : "Verify account"}
-           </h1>
-           <p className="text-gray-500 font-medium text-lg leading-tight px-4">
+           <p className="text-gray-500 font-medium text-base leading-tight px-4 mt-2">
              {step === "phone" 
                ? "Enter your phone number to access your loyalty wallets." 
                : `Enter the 6-digit code sent to ${phone}.`}

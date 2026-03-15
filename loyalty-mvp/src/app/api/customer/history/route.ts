@@ -17,23 +17,24 @@ export async function GET(request: Request) {
       },
       include: {
         transactions: {
-          where: { type: "EARN" }, // Only fetching bills paid, not bonus or expiry
-          orderBy: { createdAt: "desc" },
-          include: {
-            favoriteDish: true
-          }
+          where: { type: "EARN" },
+          orderBy: { createdAt: "desc" }
         }
       }
     })
 
     if (!membership) {
-        return NextResponse.json({ success: false, error: "Membership not found" }, { status: 404 })
+      return NextResponse.json({ success: false, error: "Membership not found" }, { status: 404 })
     }
 
-    return NextResponse.json({ 
-        success: true, 
-        history: membership.transactions
-    })
+    // Parse feedbackData JSON string into an object for each transaction.
+    // (Cast to any handles stale IDE types; runtime Prisma client is up-to-date after migration.)
+    const history = membership.transactions.map((tx: any) => ({
+      ...tx,
+      feedbackData: tx.feedbackData ? JSON.parse(tx.feedbackData) : null,
+    }))
+
+    return NextResponse.json({ success: true, history })
   } catch (error: any) {
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }

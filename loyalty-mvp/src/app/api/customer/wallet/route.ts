@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import prisma from '@/lib/prisma'
+import { getTierConfig, getCurrentTier, getNextTier } from '@/lib/tiers'
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url)
@@ -63,6 +64,62 @@ export async function GET(req: Request) {
         }
     }
 
+    // ─── TIER INFO ────────────────────────────────────────────────────────────
+    const tiers = getTierConfig(restaurant.tierConfig)
+    const lifetimePoints = membership?.lifetimePointsEarned ?? 0
+    const currentTier = getCurrentTier(lifetimePoints, tiers)
+    const nextTier = getNextTier(lifetimePoints, tiers)
+    const tierInfo = {
+      tiers,
+      currentTier,
+      nextTier,
+      lifetimePoints,
+      pointsToNextTier: nextTier ? nextTier.minPoints - lifetimePoints : 0
+    }
+
+    // ─── MILESTONE INFO ───────────────────────────────────────────────────────
+    let milestoneInfo: {
+      milestoneEvery: number
+      currentVisitCount: number
+      nextMilestoneIn: number
+      milestoneRewardName: string | null
+      pendingMilestoneCodes: string[]
+    } | null = null
+
+    if (membership && restaurant.milestoneEvery && restaurant.milestoneEvery > 0) {
+      const visitCount = await prisma.transaction.count({
+        where: { membershipId: membership.id, type: "EARN" }
+      })
+
+      const nextMilestoneIn = restaurant.milestoneEvery - (visitCount % restaurant.milestoneEvery)
+      const nextMilestoneInActual = nextMilestoneIn === restaurant.milestoneEvery && visitCount > 0 ? 0 : nextMilestoneIn
+
+      // Find the name of the milestone reward
+      let milestoneRewardName: string | null = null
+      if (restaurant.milestoneRewardId) {
+        const mReward = await prisma.reward.findUnique({ where: { id: restaurant.milestoneRewardId } })
+        milestoneRewardName = mReward?.name ?? null
+      }
+
+      // Find any pending milestone redemptions the customer hasn't used yet
+      const pendingMilestones = await prisma.redemption.findMany({
+        where: {
+          membershipId: membership.id,
+          status: "PENDING",
+          ...(restaurant.milestoneRewardId ? { rewardId: restaurant.milestoneRewardId } : {})
+        },
+        select: { redemptionCode: true }
+      })
+
+      milestoneInfo = {
+        milestoneEvery: restaurant.milestoneEvery,
+        currentVisitCount: visitCount,
+        nextMilestoneIn: nextMilestoneInActual,
+        milestoneRewardName,
+        pendingMilestoneCodes: pendingMilestones.map(r => r.redemptionCode)
+      }
+    }
+
     return NextResponse.json({ 
       success: true, 
       membership,
@@ -71,7 +128,9 @@ export async function GET(req: Request) {
       redemptions,
       menuItems: restaurant.menuItems,
       expiringPoints,
-      expiringDate
+      expiringDate,
+      tierInfo,
+      milestoneInfo
     }, { status: 200 })
 
   } catch (error: any) {

@@ -2,7 +2,9 @@
 
 import { useEffect, useState, use, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { Gift, Star, CheckCircle2, ChevronLeft, Ticket, BellRing, History as HistoryIcon, Clock, UtensilsCrossed, FileText, ChevronRight } from "lucide-react"
+import { Gift, Star, CheckCircle2, ChevronLeft, Ticket, BellRing, History as HistoryIcon, Clock, UtensilsCrossed, FileText, ChevronRight, Phone, MapPin, Tag, Stamp } from "lucide-react"
+import { ReVisitLogo } from "@/components/ReVisitLogo"
+import { getCurrentTier, getNextTier, TIER_ICON } from "@/lib/tiers"
 
 export default function TabbedWalletPage({ params }: { params: Promise<{ "restaurant-id": string }> }) {
   const router = useRouter()
@@ -15,17 +17,29 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
   const [activeCode, setActiveCode] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState<"wallet" | "menu" | "history">("wallet")
   
-  // New Feedback State Logic
+  // Feedback State Logic
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [showFeedbackModal, setShowFeedbackModal] = useState(false)
   const [feedbackSent, setFeedbackSent] = useState(false)
-  const [rating, setRating] = useState(0)
-  const [selectedDishId, setSelectedDishId] = useState<string | null>(null)
   const [activeTxData, setActiveTxData] = useState<string | null>(null)
   
   const [isGenerating, setIsGenerating] = useState(false)
   const prevPointsRef = useRef<number | null>(null)
   const ignoreNextTriggerRef = useRef(false)
+
+  // Multi-step feedback state
+  const [feedbackStep, setFeedbackStep] = useState<1 | 2 | 3>(1)
+  const [ratings, setRatings] = useState({ food: 0, service: 0, ambience: 0, value: 0 })
+  const [selectedDishIds, setSelectedDishIds] = useState<string[]>([])
+
+  const FEEDBACK_CRITERIA: { key: keyof typeof ratings; label: string; emoji: string }[] = [
+    { key: "food",     label: "Food Quality",  emoji: "🍽" },
+    { key: "service",  label: "Service",       emoji: "🤝" },
+    { key: "ambience", label: "Ambience",      emoji: "✨" },
+    { key: "value",    label: "Value for Money", emoji: "💰" },
+  ]
+
+  const allRated = Object.values(ratings).every(v => v > 0)
 
   const fetchWalletContent = async () => {
     if (typeof window === "undefined" || !restaurantId) return;
@@ -102,15 +116,24 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
 
   const triggerFeedback = (transactionId: string) => {
       setActiveTxData(transactionId)
-      setRating(0)
-      setSelectedDishId(null)
+      setRatings({ food: 0, service: 0, ambience: 0, value: 0 })
+      setSelectedDishIds([])
+      setFeedbackStep(1)
       setFeedbackSent(false)
       setShowFeedbackModal(true)
   }
 
+  const toggleDishSelection = (id: string) => {
+    setSelectedDishIds(prev =>
+      prev.includes(id)
+        ? prev.filter(d => d !== id)
+        : prev.length < 3 ? [...prev, id] : prev
+    )
+  }
+
   const submitFeedback = async () => {
     const userId = localStorage.getItem("loyalty_user_id")
-    if (!rating || !activeTxData) return;
+    if (!allRated || !activeTxData) return;
     
     try {
       ignoreNextTriggerRef.current = true;
@@ -120,19 +143,20 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
         body: JSON.stringify({ 
             userId, 
             restaurantId, 
-            rating, 
+            ratings,
             transactionId: activeTxData,
-            favoriteDishId: selectedDishId 
+            favoriteDishIds: selectedDishIds
         })
       })
       if (res.ok) {
+        setFeedbackStep(3)
         setFeedbackSent(true)
-        setToastMessage("Thanks! +5 points added to your wallet.")
-        setTimeout(() => setToastMessage(null), 3000)
+        setToastMessage("Thanks! +10 points added to your wallet.")
+        setTimeout(() => setToastMessage(null), 4000)
         setTimeout(() => {
             setShowFeedbackModal(false)
-            fetchWalletContent() // Instant history refresh
-        }, 1500)
+            fetchWalletContent()
+        }, 2000)
       }
     } catch (e) {}
   }
@@ -143,8 +167,17 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
   const points = data.membership?.pointsBalance || 0
   const rule = data.restaurant ? `Earn ${data.restaurant.pointsPerCurrencyUnit} Points for every ₹${data.restaurant.currencyUnit} spent` : ""
 
+  // ─── TIER helpers (client-side) ───────────────────────────────────────────
+  const tierInfo = data.tierInfo
+  const currentTier = tierInfo?.currentTier
+  const nextTier = tierInfo?.nextTier
+  const lifetimePoints = tierInfo?.lifetimePoints ?? 0
+  const pointsToNextTier = tierInfo?.pointsToNextTier ?? 0
+
+  // ─── MILESTONE helpers ────────────────────────────────────────────────────
+  const milestoneInfo = data.milestoneInfo
+
   const renderCategorizedMenu = () => {
-      // Group the fetched menu items by category
       const grouped = data.menuItems.reduce((acc: any, item: any) => {
          const cat = item.category || 'Other'
          if (!acc[cat]) acc[cat] = []
@@ -214,14 +247,16 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
         </div>
       )}
 
-      {/* Header Container */}
+      {/* Header */}
       <div className="bg-white/60 backdrop-blur-xl border-b border-white shadow-sm sticky top-0 z-40">
         <div className="px-5 pt-10 pb-4">
-          <button onClick={() => router.push("/c/home")} className="mb-3 flex items-center text-primary-600 hover:text-primary-800 text-sm font-black tracking-wide transition-colors bg-primary-50/50 w-max px-3 py-1.5 rounded-full border border-primary-100 hover:shadow-sm">
-            <ChevronLeft className="w-4 h-4 mr-1" /> Home
-          </button>
+          <div className="flex items-center justify-between mb-3">
+            <button onClick={() => router.push("/c/home")} className="flex items-center text-primary-600 hover:text-primary-800 text-sm font-black tracking-wide transition-colors bg-primary-50/50 w-max px-3 py-1.5 rounded-full border border-primary-100 hover:shadow-sm">
+              <ChevronLeft className="w-4 h-4 mr-1" /> Home
+            </button>
+            <ReVisitLogo size="sm" />
+          </div>
           
-          {/* Multi-Tab Navigation */}
           <div className="flex bg-gray-900/5 backdrop-blur-md rounded-2xl p-1.5 w-full max-w-sm border border-black/5 shadow-inner">
              {[
                 { id: "wallet", icon: Gift, label: "Rewards" },
@@ -248,12 +283,141 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
           <h1 className="text-4xl font-extrabold tracking-tight mb-2 text-gray-900 drop-shadow-sm leading-none py-1">
              {data.restaurant?.name}
           </h1>
-          <p className="text-xs font-bold text-gray-600 bg-white/70 backdrop-blur-md border border-white shadow-sm inline-block px-3 py-1.5 rounded-[10px] uppercase tracking-wide">
+          <p className="text-xs font-bold text-gray-600 bg-white/70 backdrop-blur-md border border-white shadow-sm inline-block px-3 py-1.5 rounded-[10px] uppercase tracking-wide mb-4">
               {rule}
           </p>
 
+          {/* Restaurant Info Strip */}
+          <div className="flex flex-wrap gap-2 mb-4">
+            {data.restaurant?.category && (
+              <div className="flex items-center gap-1.5 bg-white/70 border border-white backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold text-primary-700 shadow-sm">
+                <Tag className="w-3 h-3" />
+                {data.restaurant.category}
+              </div>
+            )}
+            {data.restaurant?.address && (
+              <div className="flex items-center gap-1.5 bg-white/70 border border-white backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold text-gray-600 shadow-sm">
+                <MapPin className="w-3 h-3 text-primary-400" />
+                {data.restaurant.address}
+              </div>
+            )}
+            {data.restaurant?.phone && (
+              <a href={`tel:${data.restaurant.phone}`} className="flex items-center gap-1.5 bg-white/70 border border-white backdrop-blur-md px-3 py-1.5 rounded-xl text-xs font-bold text-gray-600 shadow-sm hover:border-primary-200 transition-colors">
+                <Phone className="w-3 h-3 text-primary-400" />
+                {data.restaurant.phone}
+              </a>
+            )}
+          </div>
+
+          {/* ─── TIER BADGE & PROGRESS ──────────────────────────────────────── */}
+          {currentTier && (
+            <div className="mb-4 bg-white/70 backdrop-blur-md border border-white rounded-2xl p-4 shadow-sm">
+              <div className="flex items-center justify-between mb-2">
+                <div className="flex items-center gap-2">
+                  <span className={`text-xs font-black px-3 py-1 rounded-full ${currentTier.color} ${currentTier.textColor} shadow-sm`}>
+                    {TIER_ICON[currentTier.name] ?? "🏅"} {currentTier.name}
+                  </span>
+                  <span className="text-xs font-bold text-gray-500">
+                    {currentTier.multiplier > 1 ? `${currentTier.multiplier}× Points` : 'Base Rate'}
+                  </span>
+                </div>
+                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">{lifetimePoints.toLocaleString()} lifetime pts</p>
+              </div>
+              {nextTier ? (
+                <>
+                  <div className="w-full h-2 bg-gray-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-primary-400 to-primary-600 rounded-full transition-all duration-700"
+                      style={{ width: `${Math.min(100, ((lifetimePoints - currentTier.minPoints) / (nextTier.minPoints - currentTier.minPoints)) * 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] font-bold text-gray-500 mt-1.5">
+                    <span className="text-primary-600">{pointsToNextTier.toLocaleString()} pts</span> to {TIER_ICON[nextTier.name] ?? "🏅"} {nextTier.name} ({nextTier.multiplier}×)
+                  </p>
+                </>
+              ) : (
+                <p className="text-[10px] font-black text-violet-600 mt-1">💎 You&apos;re at the highest tier! Max multiplier active.</p>
+              )}
+            </div>
+          )}
+
+          {/* ─── MILESTONE STAMP CARD ───────────────────────────────────────── */}
+          {milestoneInfo && milestoneInfo.milestoneEvery > 0 && (
+            <div className="mb-4 bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 shadow-sm relative overflow-hidden">
+              <div className="absolute top-[-20px] right-[-20px] w-24 h-24 bg-amber-300 blur-2xl opacity-20" />
+              <div className="flex items-center justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <Stamp className="w-4 h-4 text-amber-600" />
+                  <h4 className="font-black text-amber-900 text-sm">Visit Stamp Card</h4>
+                </div>
+                <span className="text-[10px] font-black text-amber-700 bg-amber-100 px-2 py-1 rounded-full border border-amber-200">
+                  🎁 Every {milestoneInfo.milestoneEvery}th visit
+                </span>
+              </div>
+              
+              {/* Stamp dots */}
+              <div className="flex flex-wrap gap-1.5 mb-2">
+                {Array.from({ length: milestoneInfo.milestoneEvery }).map((_, i) => {
+                  const visitPos = i + 1
+                  const currentSlotVisits = milestoneInfo.currentVisitCount % milestoneInfo.milestoneEvery
+                  const fullCycles = Math.floor(milestoneInfo.currentVisitCount / milestoneInfo.milestoneEvery)
+                  const isFilled = fullCycles > 0 
+                    ? (currentSlotVisits === 0 || visitPos <= currentSlotVisits)
+                    : visitPos <= currentSlotVisits
+                  const isMilestoneSlot = visitPos === milestoneInfo.milestoneEvery
+
+                  return (
+                    <div
+                      key={i}
+                      className={`w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black transition-all border-2 ${
+                        isMilestoneSlot
+                          ? isFilled
+                            ? 'bg-amber-500 border-amber-600 text-white shadow-md shadow-amber-400/40'
+                            : 'bg-amber-100 border-amber-400 text-amber-500 border-dashed'
+                          : isFilled
+                            ? 'bg-amber-400 border-amber-500 text-white'
+                            : 'bg-white/60 border-amber-200 text-amber-300'
+                      }`}
+                    >
+                      {isMilestoneSlot ? '🎁' : '✓'}
+                    </div>
+                  )
+                })}
+              </div>
+
+              {milestoneInfo.currentVisitCount > 0 ? (
+                milestoneInfo.nextMilestoneIn === 0 ? (
+                  <p className="text-xs font-black text-amber-800">🎉 Milestone hit! Check your Rewards tab for your free item.</p>
+                ) : (
+                  <p className="text-xs font-bold text-amber-700">
+                    <span className="font-black text-amber-900">{milestoneInfo.nextMilestoneIn}</span> more visit{milestoneInfo.nextMilestoneIn !== 1 ? 's' : ''} for a free <span className="font-black">{milestoneInfo.milestoneRewardName ?? 'item'}</span>!
+                  </p>
+                )
+              ) : (
+                <p className="text-xs font-bold text-amber-700">Earn your first stamp on your next visit!</p>
+              )}
+
+              {/* Pending milestone codes */}
+              {milestoneInfo.pendingMilestoneCodes?.length > 0 && (
+                <div className="mt-3 pt-3 border-t border-amber-200">
+                  {milestoneInfo.pendingMilestoneCodes.map((code: string) => (
+                    <div key={code} className="flex items-center justify-between bg-amber-100 px-3 py-2 rounded-xl border border-amber-300">
+                      <span className="text-xs font-bold text-amber-800">🎁 Free {milestoneInfo.milestoneRewardName} ready!</span>
+                      <button
+                        onClick={() => setActiveCode(code)}
+                        className="text-[11px] font-black text-amber-900 bg-white px-3 py-1 rounded-lg border border-amber-300 shadow-sm hover:shadow-md active:scale-95 transition-all"
+                      >
+                        Show Code
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           {activeTab === "wallet" && data.expiringPoints > 0 && (
-             <div className="mt-5 bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 flex flex-col shadow-sm relative overflow-hidden">
+             <div className="mt-2 mb-2 bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-4 flex flex-col shadow-sm relative overflow-hidden">
                 <div className="absolute top-[-20px] right-[-20px] w-24 h-24 bg-amber-200 blur-2xl opacity-40"></div>
                 <div className="flex items-center gap-2 mb-1.5">
                    <Clock className="w-4 h-4 text-amber-500" />
@@ -266,7 +430,7 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
           )}
       </div>
 
-      <div className="px-6 pt-6">
+      <div className="px-6 pt-4">
           {activeTab === "wallet" && (
              <div className="animate-in slide-in-from-bottom-4 duration-300">
                 {/* Wallet Balance Hero Card */}
@@ -278,6 +442,11 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
                    <h2 className="text-[5.5rem] font-black text-transparent bg-clip-text bg-gradient-to-br from-gray-900 via-primary-950 to-primary-700 tracking-tighter mb-2 leading-none drop-shadow-sm -ml-2">
                        {points}
                    </h2>
+                   {currentTier && currentTier.multiplier > 1 && (
+                     <p className="text-xs font-bold text-primary-600 bg-primary-50 px-3 py-1 rounded-full border border-primary-100">
+                       {TIER_ICON[currentTier.name]} Earning at {currentTier.multiplier}× this visit
+                     </p>
+                   )}
                 </div>
 
                 {/* Rewards List */}
@@ -333,7 +502,7 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
                     <div className="absolute top-0 right-0 w-32 h-32 bg-white rounded-full blur-[60px] opacity-20 pointer-events-none"></div>
                     <Star className="w-8 h-8 text-primary-200 mb-3" />
                     <h3 className="text-xl font-black mb-1">Rate Your Visits</h3>
-                    <p className="text-primary-100 text-sm font-medium leading-snug">Help us improve by selecting your favorite dish from past visits. Earn <strong className="text-white">+5 Points</strong> for every feedback submitted!</p>
+                    <p className="text-primary-100 text-sm font-medium leading-snug">Help us improve by selecting your favorite dish from past visits. Earn <strong className="text-white">+10 Points</strong> for every feedback submitted!</p>
                 </div>
 
                 <div className="space-y-4">
@@ -349,7 +518,10 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
                                 <div className="p-4 flex items-center justify-between border-b border-gray-100">
                                     <div>
                                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1">{new Date(tx.createdAt).toLocaleDateString()}</p>
-                                        <p className="font-black text-gray-900 text-lg">Bill Paid</p>
+                                        <p className="font-black text-gray-900 text-lg">
+                                          Bill Paid
+                                          {tx.visitNumber && <span className="text-[11px] font-bold text-gray-400 ml-2">Visit #{tx.visitNumber}</span>}
+                                        </p>
                                     </div>
                                     <div className="text-right">
                                         <p className="font-bold text-emerald-600 text-lg bg-emerald-50 px-3 py-1 rounded-xl">+{tx.pointsAwarded} pts</p>
@@ -357,18 +529,29 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
                                 </div>
                                 
                                 <div className="p-4 bg-gray-50/50">
-                                    {tx.hasFeedback ? (
-                                        <div className="flex items-center justify-between text-sm">
-                                            <div className="flex items-center gap-1.5 text-gray-600 font-bold">
-                                                <div className="flex">
-                                                    {[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${tx.feedbackRating >= s ? 'fill-amber-400 text-amber-400' : 'fill-gray-200 text-gray-200'}`} />)}
-                                                </div>
-                                                <span className="ml-2">Rated</span>
+                                    {tx.hasFeedback && tx.feedbackData ? (
+                                        <div className="flex flex-col gap-3">
+                                            <div className="grid grid-cols-4 gap-1.5">
+                                                {FEEDBACK_CRITERIA.map(({ key, emoji }) => (
+                                                    <div key={key} className="bg-white rounded-xl p-2 text-center border border-gray-100">
+                                                        <p className="text-lg">{emoji}</p>
+                                                        <div className="flex justify-center mt-0.5">
+                                                            {[1,2,3,4,5].map(s => <Star key={s} className={`w-2 h-2 ${tx.feedbackData.ratings[key] >= s ? 'fill-amber-400 text-amber-400' : 'fill-gray-200 text-gray-200'}`} />)}
+                                                        </div>
+                                                    </div>
+                                                ))}
                                             </div>
-                                            {tx.favoriteDish && (
-                                                <span className="text-xs font-bold text-primary-700 bg-primary-100/50 px-2 py-1 rounded-md max-w-[120px] truncate">
-                                                    ♥ {tx.favoriteDish.name}
-                                                </span>
+                                            {tx.feedbackData.favoriteDishIds && tx.feedbackData.favoriteDishIds.length > 0 && (
+                                                <div className="flex flex-wrap gap-2">
+                                                    {tx.feedbackData.favoriteDishIds.map((dishId: string) => {
+                                                        const dish = data.menuItems.find((item: any) => item.id === dishId)
+                                                        return dish ? (
+                                                            <span key={dishId} className="text-xs font-bold text-primary-700 bg-primary-100/50 px-2 py-1 rounded-md">
+                                                                ♥ {dish.name}
+                                                            </span>
+                                                        ) : null
+                                                    })}
+                                                </div>
                                             )}
                                         </div>
                                     ) : (
@@ -376,7 +559,7 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
                                             onClick={() => triggerFeedback(tx.id)}
                                             className="w-full flex items-center justify-between bg-primary-50 hover:bg-primary-100 text-primary-700 font-bold text-sm px-4 py-3 rounded-xl transition-colors border border-primary-200/50"
                                         >
-                                            <span>Rate Visit & Earn Points</span>
+                                            <span>Rate Visit &amp; Earn Points</span>
                                             <ChevronRight className="w-4 h-4" />
                                         </button>
                                     )}
@@ -389,79 +572,133 @@ export default function TabbedWalletPage({ params }: { params: Promise<{ "restau
           )}
       </div>
 
-      {/* Gamified Feedback Modal Overlay */}
+      {/* Gamified Feedback Modal */}
       {showFeedbackModal && (
         <div className="fixed inset-0 bg-primary-950/50 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-4 sm:p-6 animate-in fade-in duration-300">
             <div className="bg-white/95 backdrop-blur-2xl border border-white/50 w-full max-w-sm rounded-[2.5rem] p-6 pb-8 shadow-2xl animate-in slide-in-from-bottom-10 shadow-primary-900/50 relative overflow-hidden">
                 <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-amber-300 via-orange-300 to-transparent opacity-20 blur-2xl pointer-events-none"></div>
 
-                {!feedbackSent ? (
-                    <div className="relative z-10">
-                        <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-orange-500 rounded-[1rem] rotate-3 mx-auto mb-4 flex items-center justify-center shadow-lg shadow-orange-500/40 border border-white/50">
-                           <Star className="w-7 h-7 text-white fill-current -rotate-3" />
-                        </div>
-                        <h3 className="text-2xl font-black text-center mb-1 text-gray-900 tracking-tight">Rate Your Visit</h3>
-                        <p className="text-center text-primary-600 mb-6 text-sm font-bold bg-primary-50 pb-1 rounded-b-2xl max-w-max mx-auto px-4">
-                            +5 Bonus Points!
-                        </p>
-                        
-                        {/* 1. Star Rating */}
-                        <div className="mb-6">
-                            <p className="text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Overall Experience</p>
-                            <div className="flex justify-center gap-1.5">
-                                {[1,2,3,4,5].map(s => (
-                                    <button key={s} onClick={() => setRating(s)} className="p-1.5 transition-transform hover:scale-125 hover:-translate-y-1 active:scale-95 duration-200">
-                                        <Star className={`w-8 h-8 drop-shadow-sm transition-colors duration-300 ${rating >= s ? 'fill-amber-400 text-amber-500' : 'text-gray-200 fill-gray-100'}`} />
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                        
-                        {/* 2. Gamified Favorite Dish Picker */}
-                        <div className="mb-8">
-                            <p className="text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3">Tag Your Favorite Dish</p>
-                            <div className="grid grid-cols-2 gap-2 max-h-[160px] overflow-y-auto pr-1 custom-scrollbar">
-                                {data.menuItems.map((item: any) => (
-                                    <button 
-                                        key={item.id}
-                                        onClick={() => setSelectedDishId(item.id)}
-                                        className={`flex flex-col border rounded-xl overflow-hidden transition-all text-left group ${selectedDishId === item.id ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-500/30' : 'border-gray-100 bg-white hover:border-gray-300'}`}
-                                    >
-                                        <div className="h-14 w-full bg-gray-100 relative overflow-hidden">
-                                           {item.imageUrl && <img src={item.imageUrl} className={`w-full h-full object-cover transition-transform ${selectedDishId === item.id ? 'scale-110' : 'group-hover:scale-105'}`} alt="" />}
-                                           {selectedDishId === item.id && (
-                                               <div className="absolute inset-0 bg-primary-600/20 flex items-center justify-center backdrop-blur-[1px]">
-                                                   <CheckCircle2 className="text-primary-600 w-6 h-6 fill-white" />
-                                               </div>
-                                           )}
-                                        </div>
-                                        <div className="p-2">
-                                            <p className={`text-[10px] font-bold truncate leading-tight ${selectedDishId === item.id ? 'text-primary-900' : 'text-gray-700'}`}>{item.name}</p>
-                                        </div>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                        
-                        <button 
-                            onClick={submitFeedback}
-                            disabled={rating === 0}
-                            className={`w-full py-4 rounded-2xl font-black tracking-wide text-sm transition-all duration-300 ${rating > 0 ? 'bg-gray-900 text-white shadow-xl shadow-gray-900/30 hover:bg-black active:scale-95' : 'bg-gray-100 text-gray-400 pointer-events-none'}`}
-                        >
-                            Claim Reward
-                        </button>
-                        <button onClick={() => setShowFeedbackModal(false)} className="w-full mt-3 py-2 text-gray-400 text-xs font-bold hover:text-gray-600 transition-colors">
-                            Dismiss
-                        </button>
+                {/* Step indicator */}
+                {feedbackStep < 3 && (
+                  <div className="flex justify-center gap-2 mb-5">
+                    {[1,2].map(s => (
+                      <div key={s} className={`h-1.5 rounded-full transition-all duration-300 ${feedbackStep >= s ? 'bg-primary-500 w-8' : 'bg-gray-200 w-4'}`} />
+                    ))}
+                  </div>
+                )}
+
+                {/* ── STEP 1: Category Ratings ── */}
+                {feedbackStep === 1 && (
+                  <div className="relative z-10 animate-in fade-in slide-in-from-right-4 duration-300">
+                    <div className="w-14 h-14 bg-gradient-to-br from-amber-400 to-orange-500 rounded-[1rem] rotate-3 mx-auto mb-4 flex items-center justify-center shadow-lg shadow-orange-500/40 border border-white/50">
+                       <Star className="w-7 h-7 text-white fill-current -rotate-3" />
                     </div>
-                ) : (
-                    <div className="text-center py-8 animate-enter relative z-10">
-                        <div className="w-24 h-24 bg-gradient-to-br from-emerald-400 to-emerald-500 rounded-[1.5rem] rotate-6 flex items-center justify-center mx-auto mb-6 shadow-xl shadow-emerald-500/30 border border-white/50">
-                            <CheckCircle2 className="w-12 h-12 text-white -rotate-6" />
+                    <h3 className="text-2xl font-black text-center mb-1 text-gray-900 tracking-tight">Rate Your Visit</h3>
+                    <p className="text-center text-primary-600 mb-6 text-sm font-bold bg-primary-50 rounded-xl px-4 py-1.5 max-w-max mx-auto">
+                        +10 Bonus Points!
+                    </p>
+
+                    <div className="space-y-4 mb-6">
+                      {FEEDBACK_CRITERIA.map(({ key, label, emoji }) => (
+                        <div key={key}>
+                          <div className="flex items-center justify-between mb-1.5">
+                            <p className="text-sm font-black text-gray-700">{emoji} {label}</p>
+                            <p className="text-xs font-bold text-gray-400">{ratings[key] > 0 ? ['','Poor','Fair','Good','Great','Excellent!'][ratings[key]] : 'Tap to rate'}</p>
+                          </div>
+                          <div className="flex gap-1.5">
+                            {[1,2,3,4,5].map(s => (
+                              <button key={s} onClick={() => setRatings(r => ({...r, [key]: s}))} className="flex-1 py-1.5 transition-all duration-200 hover:scale-110 active:scale-95">
+                                <Star className={`w-full h-5 drop-shadow-sm transition-colors duration-200 ${ratings[key] >= s ? 'fill-amber-400 text-amber-500' : 'text-gray-200 fill-gray-100'}`} />
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <h3 className="text-3xl font-black text-gray-900 mb-2 tracking-tight">Awesome!</h3>
-                        <p className="text-sm font-bold text-emerald-800 bg-emerald-50 inline-block px-5 py-2 rounded-xl border border-emerald-200 mt-2 shadow-sm">+5 Points Added</p>
+                      ))}
                     </div>
+
+                    <button
+                      onClick={() => setFeedbackStep(2)}
+                      disabled={!allRated}
+                      className={`w-full py-4 rounded-2xl font-black tracking-wide text-sm transition-all duration-300 ${allRated ? 'bg-gray-900 text-white shadow-xl shadow-gray-900/30 hover:bg-black active:scale-95' : 'bg-gray-100 text-gray-400 pointer-events-none'}`}
+                    >
+                      Next → Pick Favourites
+                    </button>
+                    <button onClick={() => setShowFeedbackModal(false)} className="w-full mt-3 py-2 text-gray-400 text-xs font-bold hover:text-gray-600 transition-colors">Dismiss</button>
+                  </div>
+                )}
+
+                {/* ── STEP 2: Multi-Select Dishes ── */}
+                {feedbackStep === 2 && (
+                  <div className="relative z-10 animate-in fade-in slide-in-from-right-4 duration-300">
+                    <h3 className="text-2xl font-black text-center mb-1 text-gray-900 tracking-tight">Favourite Dishes</h3>
+                    <p className="text-center text-gray-400 text-xs font-bold mb-5">Pick up to 3 dishes you loved <span className="text-gray-600">({selectedDishIds.length}/3)</span></p>
+
+                    <div className="grid grid-cols-2 gap-2 max-h-[260px] overflow-y-auto pr-1 custom-scrollbar mb-5">
+                      {data.menuItems.map((item: any) => {
+                        const isSelected = selectedDishIds.includes(item.id)
+                        const isDisabled = !isSelected && selectedDishIds.length >= 3
+                        return (
+                          <button
+                            key={item.id}
+                            onClick={() => toggleDishSelection(item.id)}
+                            disabled={isDisabled}
+                            className={`flex flex-col border rounded-xl overflow-hidden transition-all text-left group ${
+                              isSelected
+                                ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-500/30 scale-[1.02]'
+                                : isDisabled
+                                ? 'border-gray-100 bg-gray-50 opacity-40'
+                                : 'border-gray-100 bg-white hover:border-gray-300'
+                            }`}
+                          >
+                            <div className="h-16 w-full bg-gray-100 relative overflow-hidden">
+                              {item.imageUrl && <img src={item.imageUrl} className={`w-full h-full object-cover transition-transform ${isSelected ? 'scale-110' : 'group-hover:scale-105'}`} alt="" />}
+                              {isSelected && (
+                                <div className="absolute inset-0 bg-primary-600/20 flex items-center justify-center backdrop-blur-[1px]">
+                                  <CheckCircle2 className="w-7 h-7 fill-white" />
+                                </div>
+                              )}
+                            </div>
+                            <div className="p-2">
+                              <p className={`text-[10px] font-bold truncate leading-tight ${isSelected ? 'text-primary-900' : 'text-gray-700'}`}>{item.name}</p>
+                              <p className="text-[9px] text-gray-400 font-medium">₹{item.price}</p>
+                            </div>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <button
+                      onClick={submitFeedback}
+                      disabled={!allRated}
+                      className="w-full py-4 rounded-2xl font-black tracking-wide text-sm bg-gray-900 text-white shadow-xl shadow-gray-900/30 hover:bg-black active:scale-95 transition-all duration-300"
+                    >
+                      Submit &amp; Claim +10 Points
+                    </button>
+                    <button onClick={() => setFeedbackStep(1)} className="w-full mt-3 py-2 text-gray-400 text-xs font-bold hover:text-gray-600 transition-colors">← Back</button>
+                  </div>
+                )}
+
+                {/* ── STEP 3: Confirmation ── */}
+                {feedbackStep === 3 && (
+                  <div className="text-center py-6 animate-in zoom-in-95 duration-500 relative z-10">
+                    <div className="w-24 h-24 bg-gradient-to-br from-emerald-400 to-emerald-500 rounded-[1.5rem] rotate-6 flex items-center justify-center mx-auto mb-5 shadow-xl shadow-emerald-500/30 border border-white/50">
+                        <CheckCircle2 className="w-12 h-12 text-white -rotate-6" />
+                    </div>
+                    <h3 className="text-3xl font-black text-gray-900 mb-1 tracking-tight">Awesome!</h3>
+                    <p className="text-sm font-bold text-emerald-800 bg-emerald-50 inline-block px-5 py-2 rounded-xl border border-emerald-200 mt-2 shadow-sm mb-5">+10 Points Added 🎉</p>
+                    
+                    {/* Mini breakdown */}
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {FEEDBACK_CRITERIA.map(({ key, emoji }) => (
+                        <div key={key} className="bg-gray-50 rounded-xl p-2 text-center border border-gray-100">
+                          <p className="text-lg">{emoji}</p>
+                          <div className="flex justify-center mt-0.5">
+                            {[1,2,3,4,5].map(s => <Star key={s} className={`w-2 h-2 ${ratings[key] >= s ? 'fill-amber-400 text-amber-400' : 'fill-gray-200 text-gray-200'}`} />)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
                 )}
             </div>
         </div>

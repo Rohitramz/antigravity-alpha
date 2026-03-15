@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { LogOut, Store, Sparkles, Clock, Ticket, Star, MapPin } from "lucide-react"
+import { ReVisitLogo } from "@/components/ReVisitLogo"
 
 export default function GlobalHomePage() {
   const router = useRouter()
@@ -46,7 +47,18 @@ export default function GlobalHomePage() {
             body: JSON.stringify({ userId, restaurantId })
         })
         if (res.ok) {
-            router.push(`/c/${restaurantId}`)
+            const data = await res.json()
+            if (data.success) {
+              router.push(`/c/${restaurantId}`)
+            } else if (data.error === "User not found") {
+              // DB was reset, clear stale session
+              localStorage.removeItem("loyalty_user_id")
+              router.push("/c/login")
+            }
+        } else {
+          // Could be stale userId after DB reset — clear and re-login  
+          localStorage.removeItem("loyalty_user_id")
+          router.push("/c/login")
         }
       } catch (error) {
           console.error(error)
@@ -70,12 +82,13 @@ export default function GlobalHomePage() {
       <div className="absolute top-[-100px] left-[50%] -translate-x-1/2 w-96 h-96 bg-primary-400 rounded-full blur-[100px] opacity-20 pointer-events-none"></div>
 
       <div className="flex justify-between items-center mb-8 px-6 relative z-10 animate-enter">
-        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight flex items-center bg-white/40 backdrop-blur-md px-4 py-2 rounded-2xl border border-white shadow-sm">
-            My Connects <Sparkles className="w-5 h-5 ml-2 text-primary-400" />
-        </h1>
-        <button onClick={logout} className="w-12 h-12 rounded-2xl bg-white/60 backdrop-blur-md flex items-center justify-center text-gray-500 hover:text-gray-900 transition-all border border-white shadow-sm hover:shadow-md">
-          <LogOut className="w-5 h-5 ml-0.5" />
-        </button>
+        <ReVisitLogo size="md" />
+        <div className="flex items-center gap-3">
+          <p className="text-xs font-bold text-gray-500 bg-white/60 backdrop-blur-md px-3 py-1.5 rounded-xl border border-white shadow-sm">My Memberships</p>
+          <button onClick={logout} className="w-10 h-10 rounded-xl bg-white/60 backdrop-blur-md flex items-center justify-center text-gray-500 hover:text-gray-900 transition-all border border-white shadow-sm hover:shadow-md">
+            <LogOut className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <div className="mb-10 animate-enter" style={{animationDelay: "0.1s"}}>
