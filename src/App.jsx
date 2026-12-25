@@ -1,3 +1,4 @@
+import {sampleMode} from './sample'
 import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -21,7 +22,8 @@ import { useStore } from './store'
 import WorkoutLogger from './WorkoutLogger'
 import WorkoutHistory from './WorkoutHistory'
 import NutritionLogger from './NutritionLogger'
-import Analytics from './Analytics'
+import './Analytics.css'
+const Analytics = React.lazy(()=>import('./Analytics'))
 import RoutineBuilder from './RoutineBuilder'
 import MuscleHeatmap from './MuscleHeatmap'
 import './App.css'
@@ -148,7 +150,8 @@ const App = () => {
     return () => clearInterval(interval)
   }, [decayFatigue])
 
-  const dailyTotal = React.useMemo(() => getDailyNutrition(), [nutritionLog, getDailyNutrition]);
+  React.useEffect(()=>{window.scrollTo(0,0)},[activeTab])
+  const dailyTotal = getDailyNutrition()
 
   const getNutrientGoal = (id) => {
     switch (id) {
@@ -196,6 +199,7 @@ const App = () => {
     if (!ongoingWorkout) return
     logWorkout({
       name: workoutName,
+      duration: Math.max(0,Math.floor((Date.now()-ongoingWorkout.startTime)/1000)),
       exercises: ongoingWorkout.exercises
     })
     clearOngoingWorkout()
@@ -235,8 +239,8 @@ const App = () => {
           >
             <header className="home-header">
               <div className="greeting-box">
-                <h1 className="text-gradient">Hello, {userProfile?.name?.split(' ')[0] || 'Rohit'}</h1>
-                <p className="text-muted">Your fitness journey continues.</p>
+                <h1 className="text-gradient">{userProfile.name==='User'||!userProfile.name?'Welcome': 'Hello, '+userProfile.name.split(' ')[0]}</h1>
+                <p className="text-muted">{sampleMode?'Sample profile · 14 days of example data':'Your training and nutrition today.'}</p>
               </div>
               <button
                 onClick={() => setActiveTab('profile')}
@@ -252,6 +256,7 @@ const App = () => {
               </button>
             </header>
 
+            <a className="ag-sample" href={sampleMode?'?demo=0':'?demo=1'}>{sampleMode?'Exit sample · Return to my profile':'Explore a sample profile'} <span>→</span></a>
             <section className="dashboard-nutrient-grid">
               {(userProfile?.trackedNutrients || ['calories', 'protein', 'carbs', 'fat']).map(id => {
                 const theme = getNutrientTheme(id);
@@ -278,9 +283,9 @@ const App = () => {
                   <Plus size={20} />
                   Log Meal
                 </button>
-                <button className="btn-primary" onClick={() => handleStartWorkout([])}>
+                <button className="btn-primary" onClick={() => ongoingWorkout?setActiveTab("workout"):handleStartWorkout([])}>
                   <Plus size={20} />
-                  Start Workout
+                  {ongoingWorkout?"Resume workout":"Start Workout"}
                 </button>
               </div>
             </section>
@@ -385,7 +390,7 @@ const App = () => {
       case 'analytics':
         return (
           <motion.div key="analytics" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -20 }} className="screen">
-            <Analytics />
+            <React.Suspense fallback={<p role="status">Loading your progress…</p>}><Analytics /></React.Suspense>
           </motion.div>
         )
       case 'profile':
@@ -483,7 +488,7 @@ const App = () => {
                 </div>
 
                 <button className="btn-primary ripple-btn" onClick={() => { recalculateTargets(); setActiveTab('dashboard'); }}>
-                  Recalculate Science Targets
+                  Calculate estimated targets
                 </button>
               </div>
 
@@ -517,6 +522,7 @@ const App = () => {
 
   return (
     <div className="app-container">
+      {sampleMode&&activeTab!=='dashboard'&&<a className="ag-sample" href="?demo=0">Sample data <span>Exit sample ↗</span></a>}
       <AnimatePresence mode="wait">
         {renderContent()}
       </AnimatePresence>

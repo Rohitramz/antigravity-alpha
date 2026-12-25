@@ -84,7 +84,7 @@ const Analytics = () => {
     const currentStreak = useMemo(() => {
         let streak = 0
         const today = new Date().setHours(0, 0, 0, 0)
-        let checkDate = today
+        let checkDate = workoutDates.has(today)?today:today-86400000
         while (workoutDates.has(checkDate)) {
             streak++
             checkDate -= 86400000
@@ -143,7 +143,7 @@ const Analytics = () => {
             <header className="stats-header">
                 <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
                     <h2 className="section-title">Performance Insights</h2>
-                    <p className="section-subtitle">Real-time tracking of your physical evolution</p>
+                    <p className="section-subtitle">Your training and nutrition history</p>
                 </motion.div>
                 <div className="stats-header-pills">
                     <div className="header-stat-pill glass">

@@ -44,7 +44,7 @@ const CalendarWidget = ({ selectedDate, onDateSelect, workoutLog }) => {
                 <button onClick={() => changeMonth(1)}><ArrowRight size={18} /></button>
             </div>
             <div className="calendar-grid">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => <div key={d} className="weekday-label">{d}</div>)}
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d,i) => <div key={i} className="weekday-label">{d}</div>)}
                 {days.map((d, i) => d ? (
                     <button
                         key={i}
