@@ -1,6 +1,7 @@
+import MealAssistant from './MealAssistant'
 import React, { useState, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Brain, ArrowRight, Trash2, Check, AlertCircle, ChevronDown, ChevronUp, Utensils, Plus, Search, Activity, Flame } from 'lucide-react'
+import { X, ArrowRight, Trash2, Check, AlertCircle, ChevronDown, ChevronUp, Utensils, Plus, Search, Activity, Flame } from 'lucide-react'
 import { useStore } from './store'
 import './NutritionLogger.css'
 
@@ -45,7 +46,7 @@ const CalendarWidget = ({ selectedDate, onDateSelect, nutritionLog }) => {
                 <button onClick={() => changeMonth(1)}><ArrowRight size={18} /></button>
             </div>
             <div className="calendar-grid">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(d => <div key={d} className="weekday-label">{d}</div>)}
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d,i) => <div key={i} className="weekday-label">{d}</div>)}
                 {days.map((d, i) => d ? (
                     <button
                         key={i}
@@ -70,7 +71,7 @@ const NutritionLogger = () => {
         startMeal,
         cancelActiveMeal,
         addToActiveMeal,
-        removeFromActiveMeal,
+
         saveActiveMeal,
         updateActiveMeal,
         updateMeal,
@@ -81,11 +82,9 @@ const NutritionLogger = () => {
     } = useStore()
 
     const trackedNutrients = userProfile?.trackedNutrients || ['calories', 'protein']
-    const [nlpInput, setNlpInput] = useState('')
-    const [pendingReview, setPendingReview] = useState(null)
     const [nutritionTab, setNutritionTab] = useState('track') // 'track', 'history'
     const [mode, setMode] = useState('daily') // 'daily', 'manual'
-    const [selectedDate, setSelectedDate] = useState(new Date().setHours(0, 0, 0, 0))
+    const [selectedDate, setSelectedDate] = useState(activeMeal?.day ?? new Date().setHours(0, 0, 0, 0))
     const [showCalendar, setShowCalendar] = useState(false)
 
     // Manual Entry State
@@ -94,20 +93,14 @@ const NutritionLogger = () => {
     const [manualCalories, setManualCalories] = useState('')
     const [manualCarbs, setManualCarbs] = useState('')
     const [manualFat, setManualFat] = useState('')
-    const [manualAmount, setManualAmount] = useState('1')
-    const [manualUnit, setManualUnit] = useState('qty')
     const [saveForLater, setSaveForLater] = useState(false)
     const [manualTab, setManualTab] = useState('new') // 'new', 'saved'
 
-    const [loading, setLoading] = useState(false)
-    const [error, setError] = useState('')
     const [expandedMeals, setExpandedMeals] = useState({})
     const [showSettings, setShowSettings] = useState(false)
     const [isOnline, setIsOnline] = useState(window.navigator.onLine)
     const [itemToDelete, setItemToDelete] = useState(null) // { id: timestamp, type: 'meal' }
-    const [isEditingMeal, setIsEditingMeal] = useState(false)
-
-    const API_KEY = import.meta.env.VITE_CALORIENINJAS_API_KEY || ''
+    const isEditingMeal=!!activeMeal?.id
 
     React.useEffect(() => {
         const handleOnline = () => setIsOnline(true)
@@ -174,144 +167,35 @@ const NutritionLogger = () => {
         return d.toLocaleDateString([], { weekday: 'short', day: 'numeric' })
     }
 
-    const handleNlpSearch = async (e) => {
-        if (e) e.preventDefault()
-        if (!nlpInput) return
-
-        setLoading(true)
-        setError('')
-
-        if (!API_KEY) {
-            setError('Missing API Key. Please add VITE_CALORIENINJAS_API_KEY to your .env file.')
-            setLoading(false)
-            return
-        }
-
-        const performFetch = async (retryCount = 0) => {
-            try {
-                const controller = new AbortController()
-                const timeoutId = setTimeout(() => controller.abort(), 10000)
-
-                const response = await fetch(`https://api.calorieninjas.com/v1/nutrition?query=${encodeURIComponent(nlpInput)}`, {
-                    method: 'GET',
-                    headers: { 'X-Api-Key': API_KEY },
-                    signal: controller.signal
-                })
-
-                clearTimeout(timeoutId)
-
-                if (!response.ok) {
-                    if (response.status === 401) throw new Error('Invalid API Key. Please check your .env file.')
-                    if (response.status === 429) throw new Error('Daily limit reached. Try again tomorrow.')
-                    throw new Error(`Server error: ${response.status}`)
-                }
-
-                const data = await response.json()
-
-                if (data && data.items && data.items.length > 0) {
-                    const results = data.items.map(item => {
-                        return {
-                            name: item.name,
-                            amount: item.serving_size_g,
-                            unit: 'g',
-                            originalAmount: item.serving_size_g,
-                            baseMacros: {
-                                calories: item.calories,
-                                protein: item.protein_g,
-                                carbs: item.carbohydrates_total_g,
-                                fat: item.fat_total_g
-                            }
-                        }
-                    })
-
-                    setPendingReview(results.map(r => ({
-                        ...r,
-                        calories: Math.round((r.baseMacros.calories || 0)),
-                        protein: Math.round((r.baseMacros.protein || 0)),
-                        carbs: Math.round((r.baseMacros.carbs || 0)),
-                        fat: Math.round((r.baseMacros.fat || 0))
-                    })))
-                    setNlpInput('')
-                } else {
-                    setError('Could not understand those ingredients. Try specifying amounts (e.g., "6 egg whites").')
-                }
-            } catch (err) {
-                if (retryCount < 1 && (err.name === 'AbortError' || err.name === 'TypeError')) {
-                    console.warn('Retrying search due to transient error...', err)
-                    return performFetch(retryCount + 1)
-                }
-
-                console.error('Search Error:', err)
-                if (err.name === 'AbortError') {
-                    setError('Request timed out. Please check your internet connection.')
-                } else if (err.message.includes('fetch') || err.name === 'TypeError') {
-                    setError('Connection closed by server. This may be due to an adblocker, firewall, or offline network.')
-                } else {
-                    setError(err.message || 'API connection failed.')
-                }
-            } finally {
-                setLoading(false)
-            }
-        }
-
-        performFetch()
-    }
-
-    const commitReview = () => {
-        if (!activeMeal) {
-            startMeal(getSuggestedMealName())
-        }
-        if (pendingReview) {
-            pendingReview.forEach(item => addToActiveMeal(item))
-            setPendingReview(null)
-        }
-    }
-
+    const [receipt,setReceipt]=useState("")
     const handleSaveMeal = () => {
-        if (!activeMeal) return
+        if (!activeMeal?.items.length || !activeMeal.name.trim()) return
 
+        setReceipt(activeMeal.name+(isEditingMeal?" updated":" saved"))
+        setTimeout(()=>setReceipt(""),3600)
+        window.scrollTo({top:0,behavior:"smooth"})
         if (isEditingMeal) {
             updateMeal(activeMeal)
-            setIsEditingMeal(false)
+
             cancelActiveMeal()
         } else {
             const today = new Date().setHours(0, 0, 0, 0)
-            const customTimestamp = selectedDate !== today ? selectedDate : null
+            const when=activeMeal.day??selectedDate
+            const customTimestamp = when !== today ? when : null
             saveActiveMeal(customTimestamp)
         }
     }
 
     const handleEditMeal = (meal) => {
-        // Load meal into active state
+        if(activeMeal?.items.length&&!confirm('Replace the current meal draft?'))return
+        setSelectedDate(new Date(meal.timestamp).setHours(0,0,0,0))
         startMeal(meal.name)
         meal.items.forEach(item => addToActiveMeal(item))
         // We need to keep the ID to update it
         updateActiveMeal({ id: meal.id, timestamp: meal.timestamp })
-        setIsEditingMeal(true)
+
         setNutritionTab('track')
         window.scrollTo({ top: 0, behavior: 'smooth' })
-    }
-
-    const updatePendingItem = (index, field, value) => {
-        setPendingReview(prev => {
-            const updated = [...prev]
-            const item = updated[index]
-
-            if (field === 'amount') {
-                const ratio = value / (item.originalAmount || 1)
-                updated[index] = {
-                    ...item,
-                    amount: value,
-                    protein: Math.round((item.baseMacros.protein || 0) * ratio),
-                    calories: Math.round((item.baseMacros.calories || 0) * ratio),
-                    carbs: Math.round((item.baseMacros.carbs || 0) * ratio),
-                    fat: Math.round((item.baseMacros.fat || 0) * ratio)
-                }
-            } else {
-                updated[index] = { ...item, [field]: value }
-            }
-            return updated
-        })
     }
 
     return (
@@ -343,7 +227,7 @@ const NutritionLogger = () => {
                             <AlertCircle size={14} /> Offline
                         </div>
                     )}
-                    <button className="settings-toggle-btn glass" onClick={() => setShowSettings(true)}>
+                    <button aria-label="Nutrition settings" className="settings-toggle-btn glass" onClick={() => setShowSettings(true)}>
                         <Activity size={20} />
                     </button>
                 </div>
@@ -361,28 +245,13 @@ const NutritionLogger = () => {
                                 </div>
                             )}
                             <h1 className="landing-title">{isEditingMeal ? 'Editing Meal' : "What's on the menu?"}</h1>
-                            <form className="nlp-form-premium" onSubmit={handleNlpSearch}>
-                                <div className="search-bar-elite glass-heavy shadow-glow">
-                                    <Brain size={24} className="ai-icon" />
-                                    <input
-                                        type="text"
-                                        placeholder={activeMeal ? `Add to ${activeMeal.name}...` : "Ex: 2 eggs and a banana"}
-                                        value={nlpInput}
-                                        onChange={(e) => setNlpInput(e.target.value)}
-                                        autoFocus
-                                    />
-                                    <button type="submit" className="search-btn-circle" disabled={loading || !nlpInput}>
-                                        {loading ? <div className="spinner-small" /> : <ArrowRight size={20} />}
-                                    </button>
-                                </div>
-                            </form>
-                            {error && <p className="error-note"><AlertCircle size={14} /> {error}</p>}
-
+                            {receipt&&<p style={{color:"#34d399"}} role="status">{receipt}</p>}
+                            <MealAssistant day={selectedDate} suggest={getSuggestedMealName} manual={()=>{setMode('manual');setTimeout(()=>document.querySelector('.manual-input-wrapper')?.scrollIntoView({block:'center'}),100)}}/>
                             {!activeMeal && (
                                 <div style={{ marginTop: '24px', textAlign: 'center' }}>
                                     <button
                                         className="btn-start-meal-cta"
-                                        onClick={() => startMeal(getSuggestedMealName())}
+                                        onClick={() => startMeal(getSuggestedMealName(), selectedDate)}
                                     >
                                         <Utensils size={18} />
                                         Start New Meal
@@ -393,71 +262,6 @@ const NutritionLogger = () => {
                                 </div>
                             )}
                         </section>
-
-                        <AnimatePresence>
-                            {pendingReview && (
-                                <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="modal-overlay">
-                                    <motion.div initial={{ scale: 0.9, y: 30 }} animate={{ scale: 1, y: 0 }} className="review-card-premium glass-heavy">
-                                        <div className="review-header">
-                                            <div className="review-title-section">
-                                                <h3>Review & Confirm</h3>
-                                                <p className="review-subtitle">{pendingReview.length} item{pendingReview.length > 1 ? 's' : ''} detected</p>
-                                            </div>
-                                            <button className="close-btn-premium" onClick={() => setPendingReview(null)}>
-                                                <X size={20} />
-                                            </button>
-                                        </div>
-
-                                        <div className="review-items-premium">
-                                            {pendingReview.map((item, idx) => (
-                                                <div key={idx} className="food-item-card glass">
-                                                    <div className="food-item-header">
-                                                        <span className="food-name">{item.name}</span>
-                                                        <div className="food-serving-edit shadow-glow-soft">
-                                                            <button
-                                                                className="stepper-btn"
-                                                                onClick={() => updatePendingItem(idx, 'amount', Math.max(0, (item.amount || 0) - 0.5))}
-                                                            >
-                                                                <ChevronDown size={14} />
-                                                            </button>
-                                                            <input
-                                                                type="number"
-                                                                inputMode="decimal"
-                                                                className="food-serving-input"
-                                                                value={item.amount}
-                                                                onChange={(e) => updatePendingItem(idx, 'amount', parseFloat(e.target.value) || 0)}
-                                                            />
-                                                            <button
-                                                                className="stepper-btn"
-                                                                onClick={() => updatePendingItem(idx, 'amount', (item.amount || 0) + 0.5)}
-                                                            >
-                                                                <ChevronUp size={14} />
-                                                            </button>
-                                                            <span className="unit-label">{item.unit}</span>
-                                                        </div>
-                                                    </div>
-                                                    <div className="food-macros-grid">
-                                                        <div className="macro-pill protein-pill">
-                                                            <span className="macro-label">Protein</span>
-                                                            <span className="macro-value">{item.protein}g</span>
-                                                        </div>
-                                                        <div className="macro-pill calories-pill">
-                                                            <span className="macro-label">Calories</span>
-                                                            <span className="macro-value">{item.calories}</span>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-
-                                        <button className="btn-add-premium" onClick={commitReview}>
-                                            <Check size={20} />
-                                            Add to Meal
-                                        </button>
-                                    </motion.div>
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
 
                         {activeMeal && (
                             <motion.div
@@ -478,8 +282,8 @@ const NutritionLogger = () => {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
                                     {isEditingMeal ? <Check size={20} className="text-primary" /> : <Utensils size={20} className="text-primary" />}
                                     <input
-                                        className="tray-title-input"
-                                        value={activeMeal.name}
+                                        aria-label="Draft name" className="tray-title-input"
+                                        maxLength={48} value={activeMeal.name}
                                         onChange={e => updateActiveMeal({ name: e.target.value })}
                                         style={{
                                             background: 'none',
@@ -493,7 +297,7 @@ const NutritionLogger = () => {
                                             padding: '4px 0'
                                         }}
                                     />
-                                    <span className="tray-protein">{activeMeal.items.reduce((s, i) => s + (i.protein || 0), 0)}g P</span>
+                                    <span className="tray-protein">{Math.round(activeMeal.items.reduce((s, i) => s + (i.protein || 0), 0))}g P</span>
                                 </div>
 
                                 {activeMeal.items.length > 0 && (
@@ -507,7 +311,7 @@ const NutritionLogger = () => {
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                                                     <span style={{ color: 'var(--primary-light)', fontWeight: '700', fontSize: '0.8rem' }}>{item.protein}g P</span>
                                                     <button
-                                                        onClick={() => removeFromActiveMeal(idx)}
+                                                        aria-label={"Remove "+item.name} onClick={() => updateActiveMeal({items:activeMeal.items.filter((_,i)=>i!==idx)})}
                                                         style={{ background: 'none', border: 'none', color: 'rgba(239, 68, 68, 0.6)', cursor: 'pointer', padding: '4px', display: 'flex', alignItems: 'center' }}
                                                     >
                                                         <X size={14} />
@@ -520,9 +324,9 @@ const NutritionLogger = () => {
                                 <div style={{ display: 'flex', gap: '12px' }}>
                                     <button className="btn-cancel-flat" onClick={() => {
                                         cancelActiveMeal()
-                                        setIsEditingMeal(false)
+
                                     }}>Cancel</button>
-                                    <button className="btn-save-premium" onClick={handleSaveMeal}>
+                                    <button className="btn-save-premium" disabled={!activeMeal.items.length||!activeMeal.name.trim()} onClick={handleSaveMeal}>
                                         {isEditingMeal ? 'Update Meal' : 'Save Meal'}
                                     </button>
                                 </div>
@@ -530,7 +334,7 @@ const NutritionLogger = () => {
                         )}
 
                         <div className="track-options-row">
-                            <div className="manual-toggle-btn glass" style={{
+                            <div className="manual-toggle-btn glass" role="button" tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" ")e.currentTarget.click()}} style={{
                                 padding: '12px 20px',
                                 borderRadius: '14px',
                                 display: 'flex',
@@ -574,7 +378,7 @@ const NutritionLogger = () => {
                                     <>
                                         <input
                                             style={{ background: 'rgba(0,0,0,0.2)', border: 'none', padding: '14px', borderRadius: '12px', color: '#fff', fontSize: '1rem' }}
-                                            placeholder="Food Name" value={manualName} onChange={e => setManualName(e.target.value)}
+                                            maxLength={72} placeholder="Food Name" value={manualName} onChange={e => setManualName(e.target.value)}
                                         />
                                         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                                             <CustomNumberInput placeholder="Protein (g)" value={manualProtein} onChange={e => setManualProtein(e.target.value)} />
@@ -601,14 +405,14 @@ const NutritionLogger = () => {
                                             <span style={{ fontSize: '0.9rem', color: saveForLater ? '#fff' : 'var(--text-dim)', fontWeight: '600' }}>Save dish for later</span>
                                         </div>
 
-                                        <button className="btn-save-premium" onClick={() => {
-                                            if (!activeMeal) startMeal(getSuggestedMealName())
+                                        <button className="btn-save-premium" disabled={!manualName.trim()||![manualCalories,manualProtein,manualCarbs,manualFat].some(Boolean)||[manualCalories,manualProtein,manualCarbs,manualFat].some(x=>!Number.isFinite(+x)||+x<0||+x>10000)} onClick={() => {
+                                            if (!activeMeal) startMeal(getSuggestedMealName(), selectedDate)
                                             const item = {
                                                 name: manualName || 'Manual Entry',
-                                                protein: parseInt(manualProtein) || 0,
-                                                calories: parseInt(manualCalories) || 0,
-                                                carbs: parseInt(manualCarbs) || 0,
-                                                fat: parseInt(manualFat) || 0,
+                                                protein: parseFloat(manualProtein) || 0,
+                                                calories: parseFloat(manualCalories) || 0,
+                                                carbs: parseFloat(manualCarbs) || 0,
+                                                fat: parseFloat(manualFat) || 0,
                                                 amount: 1,
                                                 unit: 'qty'
                                             }
@@ -628,7 +432,7 @@ const NutritionLogger = () => {
                                                 {savedDishes.map(dish => (
                                                     <div key={dish.id} className="saved-dish-row glass" style={{ padding: '16px', borderRadius: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                                         <div onClick={() => {
-                                                            if (!activeMeal) startMeal(getSuggestedMealName())
+                                                            if (!activeMeal) startMeal(getSuggestedMealName(), selectedDate)
                                                             addToActiveMeal(dish)
                                                             setMode('daily')
                                                         }} style={{ flex: 1, cursor: 'pointer' }}>
@@ -705,7 +509,7 @@ const NutritionLogger = () => {
                             <div style={{ marginTop: '24px', display: 'flex', justifyContent: 'center' }}>
                                 <button className="btn-start-meal-cta" onClick={() => {
                                     setNutritionTab('track')
-                                    if (!activeMeal) startMeal(getSuggestedMealName())
+                                    if (!activeMeal) startMeal(getSuggestedMealName(), selectedDate)
                                 }}>
                                     <Plus size={18} /> Add Entry for this day
                                 </button>
@@ -915,11 +719,11 @@ const MealCard = ({ meal, expanded, onToggle, onDelete, onEdit, trackedNutrients
                     {trackedNutrients.includes('carbs') && <div className="meal-carbs-tag">{meal.totalCarbs || 0}g C</div>}
                     {trackedNutrients.includes('fat') && <div className="meal-fat-tag">{meal.totalFat || 0}g F</div>}
                 </div>
-                <button className="edit-btn-mini" onClick={(e) => { e.stopPropagation(); onEdit(); }}>
+                <button aria-label="Edit meal" className="edit-btn-mini" onClick={(e) => { e.stopPropagation(); onEdit(); }}>
                     <Plus size={14} style={{ transform: 'rotate(45deg)', position: 'absolute', top: '-2px', right: '-2px', display: 'none' }} />
                     <Activity size={16} />
                 </button>
-                <button className="trash-btn-mini" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
+                <button aria-label="Delete meal" className="trash-btn-mini" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
                     <Trash2 size={16} />
                 </button>
                 <div className={`chevron ${expanded ? 'rotated' : ''}`}><ChevronDown size={18} /></div>
@@ -930,7 +734,7 @@ const MealCard = ({ meal, expanded, onToggle, onDelete, onEdit, trackedNutrients
                 <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="meal-details-dropdown">
                     {meal.items?.map((item, i) => (
                         <div key={i} className="detail-row">
-                            <span className="detail-name">{item.name} <small>{item.amount}{item.unit}</small></span>
+                            <span className="detail-name">{item.name} <small>{item.amount}{item.unit}</small>{item.parts?.map((p,j)=><small key={j} style={{display:'block'}}>{p.choice.source} · {p.choice.label} · {p.grams} g</small>)}</span>
                             <span className="detail-macros">
                                 {trackedNutrients.includes('calories') && <span>{item.calories} kcal </span>}
                                 {trackedNutrients.includes('protein') && <span>• {item.protein}g P</span>}

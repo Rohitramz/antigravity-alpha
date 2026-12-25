@@ -34,9 +34,9 @@ const MuscleHeatmap = () => {
             <header className="heatmap-header-v3">
                 <div className="title-stack">
                     <h3 className="premium-title">Anatomical Load Analysis</h3>
-                    <p className="subtitle">Literal Geometric Fragmentation Engine</p>
+                    <p className="subtitle">Based on recent workouts</p>
                 </div>
-                <div className="badge-v3">1:1 REPLICA</div>
+                <div className="badge-v3">ESTIMATE</div>
             </header>
 
             <div className="anatomy-stage-v3">
@@ -187,9 +187,9 @@ const MuscleHeatmap = () => {
 
             <div className="heatmap-footer-v3">
                 <div className="legend-v3">
-                    <span>FRESH</span>
+                    <span>LOW LOAD</span>
                     <div className="bar-v3"></div>
-                    <span>FATIGUED</span>
+                    <span>HIGH LOAD</span>
                 </div>
                 <AnimatePresence>
                     {hoveredGroup && (
