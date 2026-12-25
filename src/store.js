@@ -1,3 +1,4 @@
+import {sampleMode,seed} from './sample'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -30,6 +31,7 @@ export const useStore = create(
             nutritionLog: [],
             customFoods: [],
             savedDishes: [],
+            mealTemplates: [],setTemplates: mealTemplates=>set({mealTemplates}),
             activeMeal: null,
             exerciseConfigs: {},
             muscleFatigue: {
@@ -239,10 +241,10 @@ export const useStore = create(
                 return weight > maxWeight && maxWeight > 0
             },
 
-            startMeal: (name) => set({ activeMeal: { name, items: [] } }),
+            startMeal: (name,day) => set({ activeMeal: { name,day,items: [] } }),
             updateActiveMeal: (data) => set((state) => ({ activeMeal: state.activeMeal ? { ...state.activeMeal, ...data } : null })),
             cancelActiveMeal: () => set({ activeMeal: null }),
-            addToActiveMeal: (item) => set((state) => ({ activeMeal: state.activeMeal ? { ...state.activeMeal, items: [...state.activeMeal.items, { ...item, id: Date.now() }] } : null })),
+            addToActiveMeal: (item) => set((state) => ({ activeMeal: state.activeMeal ? { ...state.activeMeal, items: [...state.activeMeal.items, { ...item, id: crypto.randomUUID() }] } : null })),
             removeFromActiveMeal: (itemId) => set((state) => ({ activeMeal: state.activeMeal ? { ...state.activeMeal, items: state.activeMeal.items.filter(i => i.id !== itemId) } : null })),
             saveActiveMeal: (customTimestamp = null) => {
                 set((state) => {
@@ -344,6 +346,8 @@ export const useStore = create(
             })),
             clearOngoingWorkout: () => set({ ongoingWorkout: null })
         }),
-        { name: 'fitness-store' }
+        { name: sampleMode?'fitness-sample-v1':'fitness-store' }
     )
 )
+
+seed(useStore)

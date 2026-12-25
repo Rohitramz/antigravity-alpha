@@ -1100,3 +1100,19 @@
   border-radius: 50%;
   color: var(--primary);
 }
+/* Keep the original graphite, indigo and emerald palette. */
+:root{--text-dim:#94a3b8;--primary-gradient:linear-gradient(125deg,#6366f1,#4f46e5)}
+html{scroll-padding-bottom:140px}
+.app-container .analytics-screen{padding:10px 0 50px;gap:18px}
+.app-container .stats-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.app-container .scorecard,.app-container .dashboard-widget{min-width:0;padding:15px;gap:9px}
+.analytics-screen .scorecard-icon{width:34px;height:34px;flex-shrink:0}
+.analytics-screen .scorecard-data .value{font-size:18px}
+.analytics-screen .widget-header,.analytics-screen .stats-header{flex-wrap:wrap;gap:8px}
+.analytics-screen .header-stat-pill{padding:8px 13px}
+.analytics-screen .streak-icon{flex-shrink:0}
+.analytics-screen .stats-header>div:first-child{flex:1;min-width:145px}
+.app-container .nav-item{min-height:46px;justify-content:center}
+.app-container input{user-select:text}
+.app-container button:disabled{cursor:default}
+@media(max-width:370px){.app-container .quick-actions button{padding:14px 8px}.app-container .scorecard{padding:12px;gap:6px}.app-container .scorecard-icon{width:26px}.app-container .dashboard-widget{padding:12px}}
